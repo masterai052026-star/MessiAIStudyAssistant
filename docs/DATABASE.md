@@ -1,0 +1,37 @@
+# DATABASE
+
+| Purpose | Status | Owner | Last updated | Requirement IDs | Open decisions |
+|---|---|---|---|---|---|
+| Data model, constraints, migrations, access control, retention, backup | Draft | Project owner (parent/admin) | 2026-12-01 | CUR-01, SUB-01, GRD-*, PLAN-01, DASH-01, AI-02, ADM-01 | Retention period (D-07), backup schedule (D-03) |
+
+## Engine & access
+PostgreSQL 19 (local Windows service `postgresql-x64-19`, port 5432). Database `smart_learning_ai` (UTF8) owned by role **`slai_app`** (LOGIN, NOSUPERUSER, NOCREATEDB, NOCREATEROLE). `CONNECT` revoked from PUBLIC. Credentials only in `.env` (`DATABASE_URL`), created by `npm run db:setup` from a temporary superuser URL that the script removes afterwards. RLS: not enabled — authorization is enforced in application queries (single app role); revisit if more clients connect (NFR-SEC-1).
+
+## Migrations
+`db/migrations/NNNN_name.sql`, applied by `scripts/db-migrate.mjs` in order, one transaction each, recorded in `schema_migrations(version, checksum)`. A modified applied file aborts (checksum mismatch). Forward-only; destructive changes need owner approval and a backup.
+
+## Model (migration 0001)
+| Table | Purpose | Key constraints |
+|---|---|---|
+| users | Admin/student accounts | unique lower(username); role/locale/ai_language CHECKs |
+| auth_sessions, auth_tokens | Session + invite/reset tokens (SHA-256 hashes only) | FK cascade |
+| grades, subjects | Grade list; subjects per grade | unique(grade_id, code) |
+| students, parent_students | Student profile; parent↔student links (multi-student ready) | unique user_id |
+| curriculum_versions, topics, resources | Versioned topic tree per subject | ≤1 `active` version per subject (partial unique index); resource URL http(s) |
+| rubrics | Criteria JSONB, max_score > 0 | |
+| assignments, goals | Tasks, due dates, minutes; daily/weekly goals | minutes 0–1440 |
+| submissions, submission_pages | Homework + private file references | status CHECK; mime CHECK; unique(page_no) |
+| grading_jobs | Async jobs | unique idempotency_key |
+| grading_results | Revisioned results with reviewer/reason/timestamps | unique(submission, revision); ≤1 accepted; 0 ≤ score ≤ max_score |
+| mastery_evidence | One row per submission from its accepted result | unique submission_id |
+| ai_providers, ai_usage | Provider gating; reservations/settlements per month | limits ≥ 0; env-var name pattern |
+| settings | ai_mode, upload limits | |
+| audit_log | Append-only events | index created_at |
+
+Reference data seeded: Grade 5 + six PRD subjects; providers *Manual* and *Mock* (free, enabled); settings. No people, topics or scores are seeded.
+
+## Retention & deletion
+Student deletion cascades all student-scoped rows; files deleted from `data/uploads`. Audit rows keep `actor_id` nulled on user deletion. Retention period for audit/backups: TBD (owner, D-07, 2026-12-15).
+
+## Backup & recovery
+Not yet configured (risk R-005). Proposed: nightly `pg_dump -Fc smart_learning_ai` + copy of `data/uploads`, restore test monthly — owner to approve (D-03). Restore: `pg_restore -d smart_learning_ai <file>` into an empty DB, then copy uploads.

@@ -1,0 +1,28 @@
+# dependencies / build
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+.venv/
+__pycache__/
+
+# secrets & local config (never commit)
+.env
+.env.*
+!.env.example
+
+# private runtime data (uploads, backups)
+data/
+storage/
+
+# USDF workbook runtime files
+management/.backup/
+management/.pending/
+management/.usdf.lock
+*.tmp.xlsx
+~$*.xlsx
+
+# OS / editor
+.DS_Store
+Thumbs.db

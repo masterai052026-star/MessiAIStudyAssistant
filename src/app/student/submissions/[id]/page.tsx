@@ -1,0 +1,69 @@
+import { notFound } from "next/navigation";
+import { requireUser } from "@/lib/auth";
+import { getT, nameOf } from "@/i18n/server";
+import { one, all } from "@/lib/db";
+import { StatusBadge, BackLink, fmtDateTime, fmtScore } from "@/components/ui";
+import { StatusPoller } from "@/components/StatusPoller";
+import { ResultView } from "@/components/ResultView";
+import type { ResultRow } from "@/lib/grading";
+
+export default async function StudentSubmission({ params }: { params: Promise<{ id: string }> }) {
+  const u = await requireUser("student");
+  const { t, locale } = await getT();
+  const id = Number((await params).id);
+  // Ownership enforced in SQL.
+  const s = await one<{ id: number; status: string; question_text: string | null; clarification_note: string | null; created_at: Date; name_vi: string; name_en: string }>(
+    "SELECT s.id, s.status, s.question_text, s.clarification_note, s.created_at, sj.name_vi, sj.name_en FROM submissions s JOIN subjects sj ON sj.id=s.subject_id WHERE s.id=$1 AND s.student_id=$2",
+    [Number.isInteger(id) ? id : -1, u.studentId],
+  );
+  if (!s) notFound();
+  const pages = await all<{ id: number; page_no: number; mime: string }>("SELECT id, page_no, mime FROM submission_pages WHERE submission_id=$1 ORDER BY page_no", [s.id]);
+  // Students only ever see the ACCEPTED result; pending/superseded results stay with the parent.
+  const accepted = await one<ResultRow>("SELECT * FROM grading_results WHERE submission_id=$1 AND status='accepted'", [s.id]);
+  const statusLabels = Object.fromEntries(["queued", "grading", "awaiting_review", "accepted", "failed", "needs_clarification"].map((k) => [k, t(`status.${k}` as never)]));
+  return (
+    <>
+      <BackLink href="/student/progress">{t("nav.progress")}</BackLink>
+      <div className="spread">
+        <h1>
+          {t("submission.title", { id: s.id })} · {nameOf(s, locale)}
+        </h1>
+        <StatusBadge t={t} status={s.status} />
+      </div>
+      <p className="muted">{fmtDateTime(s.created_at, locale)}</p>
+      <StatusPoller submissionId={s.id} initial={s.status} labels={statusLabels} />
+      {s.status === "needs_clarification" && (
+        <div className="flash flash-warn" role="alert">
+          {s.clarification_note === "missing_question" ? t("submission.missing_question") : t("submission.clarify_note", { note: s.clarification_note ?? "" })}
+        </div>
+      )}
+      {s.status === "awaiting_review" && <p className="flash flash-warn">{t("submission.waiting_parent")}</p>}
+      <section className="card">
+        <h2>{t("field.question")}</h2>
+        <p className="pre">{s.question_text || "—"}</p>
+      </section>
+      {accepted && (
+        <section className="card">
+          <div className="spread">
+            <h2>{t("submission.result")}</h2>
+            <strong>{fmtScore(accepted.score, accepted.max_score)}</strong>
+          </div>
+          <ResultView t={t} r={accepted} />
+        </section>
+      )}
+      <section className="card">
+        <h2>{t("submission.pages")}</h2>
+        <div className="pages">
+          {pages.map((p) => (
+            <a key={p.id} href={`/api/files/${p.id}`} target="_blank" rel="noopener" className="page-tile">
+              {p.mime === "application/pdf" ? <div className="pdf">PDF</div> : <img src={`/api/files/${p.id}`} alt={`${t("scan.page")} ${p.page_no}`} />}
+              <span>
+                {t("scan.page")} {p.page_no}
+              </span>
+            </a>
+          ))}
+        </div>
+      </section>
+    </>
+  );
+}
