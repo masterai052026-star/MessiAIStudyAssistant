@@ -72,6 +72,12 @@ const vi = {
   "setup.submit": "Tạo tài khoản",
   "activate.title": "Đặt mật khẩu",
   "activate.submit": "Lưu mật khẩu",
+  "auth.hero_lead": "Học thông minh hơn,",
+  "auth.hero_accent": "mỗi ngày.",
+  "auth.hero_sub": "Nền tảng học tập riêng của gia đình — chụp bài, phụ huynh duyệt điểm, theo dõi tiến bộ theo từng chủ đề.",
+  "auth.hero_1": "Chụp hoặc tải bài làm trên giấy chỉ trong vài giây",
+  "auth.hero_2": "Mọi điểm số đều được phụ huynh duyệt và có minh chứng",
+  "auth.hero_3": "Giao diện tiếng Việt và tiếng Anh, dữ liệu giữ riêng tư",
 
   // flash: errors
   "err.generic": "Có lỗi xảy ra. Vui lòng thử lại.",
@@ -526,6 +532,12 @@ const en: Record<MsgKey, string> = {
   "setup.submit": "Create account",
   "activate.title": "Set your password",
   "activate.submit": "Save password",
+  "auth.hero_lead": "Learn smarter,",
+  "auth.hero_accent": "every day.",
+  "auth.hero_sub": "Your family's private learning platform — snap homework, parent-reviewed grades, topic-by-topic progress.",
+  "auth.hero_1": "Capture or upload paper homework in seconds",
+  "auth.hero_2": "Every score is reviewed by a parent and backed by evidence",
+  "auth.hero_3": "Vietnamese and English interface, data kept private",
 
   "err.generic": "Something went wrong. Please try again.",
   "err.too_many_attempts": "Too many failed sign-ins. Try again in 15 minutes.",

@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { getT } from "@/i18n/server";
 import { Flash } from "@/components/ui";
-import { LocaleSwitch } from "@/components/Shell";
+import { AuthFrame } from "@/components/AuthFrame";
 import { setupAdminAction } from "@/app/actions/account";
 import { hasAnyAdmin } from "@/lib/auth";
 
@@ -13,12 +13,7 @@ export default async function SetupPage({ searchParams }: { searchParams: Promis
   const { t, locale } = await getT();
   const sp = await searchParams;
   return (
-    <main className="auth">
-      <div>
-        <div className="auth-top">
-          <LocaleSwitch t={t} locale={locale} />
-        </div>
-        <section className="card">
+    <AuthFrame t={t} locale={locale}>
           <h1>{t("setup.title")}</h1>
           <p className="muted">{t("setup.subtitle")}</p>
           <Flash t={t} sp={sp} />
@@ -45,8 +40,6 @@ export default async function SetupPage({ searchParams }: { searchParams: Promis
               {t("setup.submit")}
             </button>
           </form>
-        </section>
-      </div>
-    </main>
+        </AuthFrame>
   );
 }

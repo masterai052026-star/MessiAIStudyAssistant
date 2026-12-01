@@ -1,8 +1,9 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Icon } from "./Icon";
 
-export function NavLinks({ items }: { items: { href: string; label: string }[] }) {
+export function NavLinks({ items }: { items: { href: string; label: string; icon: string }[] }) {
   const path = usePathname();
   return (
     <ul>
@@ -12,7 +13,8 @@ export function NavLinks({ items }: { items: { href: string; label: string }[] }
         return (
           <li key={it.href}>
             <Link href={it.href} aria-current={active ? "page" : undefined} className={active ? "active" : undefined}>
-              {it.label}
+              <Icon name={it.icon} />
+              <span>{it.label}</span>
             </Link>
           </li>
         );

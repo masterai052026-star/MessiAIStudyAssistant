@@ -4,6 +4,14 @@ import type { MsgKey } from "@/i18n/messages";
 import type { Locale } from "@/i18n/messages";
 import { logoutAction, setLocaleAction } from "@/app/actions/account";
 import { NavLinks, BackField } from "./NavLinks";
+import { BrandMark, Icon } from "./Icon";
+
+/** Icon name for a nav href: last path segment, root pages use "dashboard". */
+function iconFor(href: string): string {
+  const seg = href.split("/").filter(Boolean);
+  if (seg.length === 1) return "dashboard";
+  return seg[1] === "ai-usage" ? "ai" : seg[1];
+}
 
 export const STUDENT_NAV: { href: string; key: MsgKey }[] = [
   { href: "/student", key: "nav.dashboard" },
@@ -37,14 +45,16 @@ export function LocaleSwitch({ t, locale }: { t: T; locale: Locale }) {
       <BackField />
       <input type="hidden" name="locale" value={locale === "vi" ? "en" : "vi"} />
       <button type="submit" className="btn btn-ghost" aria-label={t("common.switch_language")} lang={locale === "vi" ? "en" : "vi"}>
-        {locale === "vi" ? "English" : "Tiếng Việt"}
+        <Icon name="globe" size={16} />
+        <span className="btn-label">{locale === "vi" ? "English" : "Tiếng Việt"}</span>
       </button>
     </form>
   );
 }
 
 export function Shell({ t, locale, role, displayName, children }: { t: T; locale: Locale; role: "admin" | "student"; displayName: string; children: React.ReactNode }) {
-  const nav = (role === "admin" ? ADMIN_NAV : STUDENT_NAV).map((n) => ({ href: n.href, label: t(n.key) }));
+  const nav = (role === "admin" ? ADMIN_NAV : STUDENT_NAV).map((n) => ({ href: n.href, label: t(n.key), icon: iconFor(n.href) }));
+  const initials = displayName.trim().split(/\s+/).map((w) => w[0]).slice(-2).join("").toUpperCase();
   return (
     <div className="shell">
       <a className="skip" href="#main">
@@ -52,16 +62,24 @@ export function Shell({ t, locale, role, displayName, children }: { t: T; locale
       </a>
       <header className="topbar">
         <Link href={role === "admin" ? "/admin" : "/student"} className="brand">
-          <span aria-hidden="true">✦</span> Smart Learning AI
+          <BrandMark />
+          <span>
+            Smart Learning AI
+            <span className="brand-sub">{role === "admin" ? t("role.admin") : t("role.student")}</span>
+          </span>
         </Link>
         <div className="topbar-right">
           <span className="who">
-            {displayName} · {role === "admin" ? t("role.admin") : t("role.student")}
+            <span className="avatar" aria-hidden="true">
+              {initials}
+            </span>
+            <span className="who-name">{displayName}</span>
           </span>
           <LocaleSwitch t={t} locale={locale} />
           <form action={logoutAction}>
             <button className="btn btn-ghost" type="submit">
-              {t("common.logout")}
+              <Icon name="logout" size={16} />
+              <span className="btn-label">{t("common.logout")}</span>
             </button>
           </form>
         </div>

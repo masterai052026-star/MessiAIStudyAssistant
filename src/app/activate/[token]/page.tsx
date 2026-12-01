@@ -1,6 +1,6 @@
 import { getT } from "@/i18n/server";
 import { Flash } from "@/components/ui";
-import { LocaleSwitch } from "@/components/Shell";
+import { AuthFrame } from "@/components/AuthFrame";
 import { activateAction } from "@/app/actions/account";
 
 export const dynamic = "force-dynamic";
@@ -11,12 +11,7 @@ export default async function ActivatePage({ params, searchParams }: { params: P
   const { t, locale } = await getT();
   const sp = await searchParams;
   return (
-    <main className="auth">
-      <div>
-        <div className="auth-top">
-          <LocaleSwitch t={t} locale={locale} />
-        </div>
-        <section className="card">
+    <AuthFrame t={t} locale={locale}>
           <h1>{t("activate.title")}</h1>
           <Flash t={t} sp={sp} />
           <form action={activateAction} className="stack">
@@ -34,8 +29,6 @@ export default async function ActivatePage({ params, searchParams }: { params: P
               {t("activate.submit")}
             </button>
           </form>
-        </section>
-      </div>
-    </main>
+        </AuthFrame>
   );
 }

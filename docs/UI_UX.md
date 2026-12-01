@@ -4,8 +4,8 @@
 |---|---|---|---|---|---|
 | Design system, flows, states, responsive and accessibility rules | Draft | Project owner (parent/admin) | 2026-12-01 | I18N-01, SUB-01, PRD UX | Visual brand (none yet) |
 
-## Design system
-Tokens in `src/app/globals.css` (`--primary #1f5fbf`, text `#1c2433` on `#f6f7fb`/white, danger/ok/warn soft pairs). System font stack (Vietnamese diacritics supported). Components: card, stats, table-wrap, badge (status-coloured), flash (ok/error/warn), buttons (primary/secondary/ghost/danger, min 44 px), meter bars with text values.
+## Design system — "Midnight Ocean" (owner request 2026-12-01: black + ocean/navy blue)
+Tokens in `src/app/globals.css`: page `--bg #05080f` with subtle blue radial glows; navy surfaces `--surface #0c1424`, `--surface-2 #111d33`; text `#e8eef9` (16.9:1), muted `#9aaccb` (8.0:1); accents ocean blue `--primary #2f8ff0`, button `--primary-strong #1d6fd1` (white text 5.0:1), sky `--accent #38bdf8`; status ok/warn/danger as translucent tints with light text. `color-scheme: dark`. Components: gradient brand mark, cards with soft shadow, stat tiles with blue top bar, pill badges with status dot, gradient primary buttons (min 44 px), inline SVG nav icons (`src/components/Icon.tsx`), two-column auth layout with brand hero (`AuthFrame`, hero hidden < 960 px). Mobile (< 600 px): top bar collapses to icons, labels kept for screen readers.
 
 ## Navigation
 Top bar: brand, user + role, language switch (returns to same page), logout. Sidebar (≥900 px) / horizontal scrolling nav (<900 px). Student: Dashboard, Schedule, Scan Homework, Subjects, English, Tutor, Practice, Mistakes, Progress, Profile. Admin: Dashboard, Students, Curriculum, Assignments, Review, Plans, Reports, AI Usage, Settings, Audit. Active item uses `aria-current="page"`.
