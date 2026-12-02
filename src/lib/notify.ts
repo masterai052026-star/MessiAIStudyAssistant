@@ -36,18 +36,20 @@ export async function notifyParentGraded(submissionId: number): Promise<void> {
     if ((await getSetting("notify_on_submit", "false")) !== "true") return;
     const to = await getSetting("parent_email", "");
     if (!isValidEmail(to) || !smtpConfigured()) return;
-    const s = await one<{ id: number; status: string; student: string; subject: string; question_text: string | null; score: number | null; max_score: number | null; source: string | null; job_error: string | null }>(
+    const s = await one<{ id: number; status: string; student: string; subject: string; question_text: string | null; score: number | null; max_score: number | null; source: string | null; rstatus: string | null; job_error: string | null }>(
       `SELECT s.id, s.status, us.display_name AS student, sj.name_vi AS subject, s.question_text,
-         r.score, r.max_score, r.source,
+         r.score, r.max_score, r.source, r.rstatus,
          (SELECT error FROM grading_jobs j WHERE j.submission_id=s.id ORDER BY j.id DESC LIMIT 1) AS job_error
        FROM submissions s JOIN students st ON st.id=s.student_id JOIN users us ON us.id=st.user_id JOIN subjects sj ON sj.id=s.subject_id
-       LEFT JOIN LATERAL (SELECT score, max_score, source FROM grading_results WHERE submission_id=s.id AND status='pending_review' ORDER BY revision DESC LIMIT 1) r ON true
+       LEFT JOIN LATERAL (SELECT score, max_score, source, status AS rstatus FROM grading_results WHERE submission_id=s.id AND status IN ('pending_review','accepted') ORDER BY revision DESC LIMIT 1) r ON true
        WHERE s.id=$1`,
       [submissionId],
     );
-    if (!s || s.status !== "awaiting_review") return;
-    const draft =
-      s.source === "ai" && s.score !== null
+    const autoAccepted = s?.status === "accepted" && s.rstatus === "accepted" && s.source === "ai";
+    if (!s || (s.status !== "awaiting_review" && !autoAccepted)) return;
+    const draft = autoAccepted
+      ? `AI (Claude) đã chấm và TỰ ĐỘNG chấp nhận: ${Number(s.score)} / ${Number(s.max_score)}. Bạn vẫn có thể sửa điểm.`
+      : s.source === "ai" && s.score !== null
         ? `AI (Claude) chấm nháp: ${Number(s.score)} / ${Number(s.max_score)} — cần bạn duyệt.`
         : s.job_error
           ? `AI chưa chấm được (${s.job_error}). Bạn chấm tay giúp con nhé.`

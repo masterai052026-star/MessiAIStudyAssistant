@@ -27,5 +27,8 @@ The owner wants uploaded homework sent directly to an LLM for grading, the cheap
 - Small real cost per graded submission (measured in the AI Budget log). Key compromise risk mitigated by `.gitignore`, server-only use, workspace spend limit, prepaid balance.
 - Grading quality must be benchmarked on parent-reviewed fixtures (T-013) before any auto-accept is considered.
 
+## Amendment 2026-12-02 — result visibility (owner)
+Setting `ai_result_visibility`: **C `parent_first`** (default, unchanged behaviour) · **A `show_pending`** (student sees the AI draft at once, labelled "not reviewed by parent"; counts only after acceptance) · **B `auto_accept`** (AI result with a score is accepted immediately with `reason='auto_accept'`, no reviewer, audited; unreadable work still goes to the parent; parent can override). Switching to B requires a confirmation tick; it relaxes the BRD success measure "benchmark before automatic scores" by explicit owner choice.
+
 ## Superseded by
 —

@@ -17,6 +17,9 @@ All notable changes are recorded here (Keep a Changelog format, semantic version
 - Settings: grading-mode radio labels no longer break into columns.
 
 ### Changed
+- New setting "Cách trả kết quả AI cho con": A (child sees AI draft now, parent reviews later), B (auto-accept, confirmation required), C (parent first, default) — GRD-06.
+- Submitting no longer requires a typed question: photo + subject is enough; the AI reads the question from the pages (owner 2026-12-02).
+- Photos are downscaled in the browser before upload (≤1600 px long edge, JPEG 85 %), with size shown before → after.
 - Settings synced with ADR-0005: grading mode shows the API readiness checklist (key, enabled, child-use approval, monthly limit) and links to AI Budget; "API AI" can only be selected when ready; "Local AI" disabled (not available); Gemini self-check moved to a collapsible optional section explaining it is separate from Claude grading; the student's "Chấm bài" menu and Gemini link are hidden while that option is off.
 - UI redesign "Midnight Ocean": black/navy dark theme with ocean-blue accents, brand mark, nav icons, avatar, stat tiles, two-column login/setup/activate pages, compact mobile top bar.
 

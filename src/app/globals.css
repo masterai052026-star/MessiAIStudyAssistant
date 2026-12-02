@@ -290,3 +290,6 @@ a.page-tile:hover { border-color: var(--primary); }
 .readiness li.ok { color: #86efac; }
 .readiness li.no { color: #fca5a5; }
 details.card > summary { list-style: revert; }
+
+/* Settings radios with description on a second line */
+fieldset .check span .muted { font-size: 0.9rem; }

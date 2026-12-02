@@ -3,6 +3,7 @@
 // with <canvas> right before upload; originals are sent untouched when not edited.
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { fitWithin, formatBytes, JPEG_QUALITY } from "@/lib/image-size";
 
 type Mime = "image/jpeg" | "image/png" | "application/pdf";
 interface Page {
@@ -12,6 +13,7 @@ interface Page {
   url: string;
   rotation: 0 | 90 | 180 | 270;
   crop: { t: number; r: number; b: number; l: number }; // percent per side
+  out?: { key: string; blob: Blob }; // downscaled JPEG for the current rotation/crop
 }
 interface Opt { id: number; label: string }
 interface TopicOpt extends Opt { subject_id: number }
@@ -64,7 +66,7 @@ export function ScanForm(props: {
     const maxBytes = props.maxMb * 1024 * 1024;
     for (const b of blobs) {
       if (!ALLOWED.includes(b.mime)) return setError(L.err_unsupported_type);
-      if (b.blob.size > maxBytes) return setError(L.err_too_large);
+      if (b.mime === "application/pdf" && b.blob.size > maxBytes) return setError(L.err_too_large);
     }
     setPages((prev) => {
       const fresh = blobs.map((b) => ({ id: uid(), blob: b.blob, mime: b.mime, url: URL.createObjectURL(b.blob), rotation: 0 as const, crop: { t: 0, r: 0, b: 0, l: 0 } }));
@@ -146,25 +148,57 @@ export function ScanForm(props: {
       return prev.filter((x) => x.id !== id);
     });
 
-  /** Apply rotation + crop to an image page; PDFs and unedited pages are sent as-is. */
+  const editKey = (p: Page) => `${p.rotation}|${p.crop.t}|${p.crop.r}|${p.crop.b}|${p.crop.l}`;
+
+  /** Rotate + crop + downscale (≤1600 px long edge) + JPEG 85 %. PDFs are sent as-is. */
   async function render(p: Page): Promise<Blob> {
-    const edited = p.rotation !== 0 || p.crop.t || p.crop.r || p.crop.b || p.crop.l;
-    if (p.mime === "application/pdf" || !edited) return p.blob;
+    if (p.mime === "application/pdf") return p.blob;
+    if (p.out && p.out.key === editKey(p)) return p.out.blob;
     const img = await createImageBitmap(p.blob);
     const sx = (img.width * p.crop.l) / 100;
     const sy = (img.height * p.crop.t) / 100;
     const sw = img.width * (1 - (p.crop.l + p.crop.r) / 100);
     const sh = img.height * (1 - (p.crop.t + p.crop.b) / 100);
     const swap = p.rotation === 90 || p.rotation === 270;
+    const target = fitWithin(swap ? sh : sw, swap ? sw : sh);
     const c = document.createElement("canvas");
-    c.width = Math.round(swap ? sh : sw);
-    c.height = Math.round(swap ? sw : sh);
+    c.width = target.width;
+    c.height = target.height;
     const ctx = c.getContext("2d")!;
+    ctx.fillStyle = "#fff"; // PNG transparency -> white paper
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.imageSmoothingQuality = "high";
     ctx.translate(c.width / 2, c.height / 2);
     ctx.rotate((p.rotation * Math.PI) / 180);
-    ctx.drawImage(img, sx, sy, sw, sh, -sw / 2, -sh / 2, sw, sh);
-    return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("encode"))), "image/jpeg", 0.92));
+    const dw = sw * target.scale, dh = sh * target.scale;
+    ctx.drawImage(img, sx, sy, sw, sh, -dw / 2, -dh / 2, dw, dh);
+    img.close();
+    const out = await new Promise<Blob>((res, rej) => c.toBlob((bl) => (bl ? res(bl) : rej(new Error("encode"))), "image/jpeg", JPEG_QUALITY));
+    // Keep the original when it is already smaller and unedited (e.g. a tiny scan).
+    const edited = p.rotation !== 0 || p.crop.t || p.crop.r || p.crop.b || p.crop.l;
+    return !edited && p.mime === "image/jpeg" && p.blob.size <= out.size ? p.blob : out;
   }
+
+  // Pre-compute the downscaled version so the tile can show "3.2 MB → 310 KB".
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      for (const p of pages) {
+        if (p.mime === "application/pdf" || (p.out && p.out.key === editKey(p))) continue;
+        try {
+          const blob = await render({ ...p, out: undefined });
+          if (cancelled) return;
+          const key = editKey(p);
+          setPages((prev) => prev.map((x) => (x.id === p.id && editKey(x) === key ? { ...x, out: { key, blob } } : x)));
+        } catch {
+          /* preview size is best-effort */
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [pages]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -185,6 +219,10 @@ export function ScanForm(props: {
       if (props.isAdmin) fd.set("answer_key", answerKey);
       for (const [i, p] of pages.entries()) {
         const b = await render(p);
+        if (b.size > props.maxMb * 1024 * 1024) {
+          setError(L.err_too_large);
+          return;
+        }
         fd.append("pages", b, `page-${i + 1}.${p.mime === "application/pdf" ? "pdf" : b.type === "image/png" ? "png" : "jpg"}`);
       }
       const res = await fetch("/api/submissions", { method: "POST", body: fd });
@@ -318,6 +356,13 @@ export function ScanForm(props: {
                 <strong>
                   {L.page} {i + 1}
                 </strong>
+                <span className="muted" style={{ fontSize: "0.8rem" }}>
+                  {p.mime === "application/pdf"
+                    ? formatBytes(p.blob.size)
+                    : p.out
+                      ? `${formatBytes(p.blob.size)} → ${formatBytes(p.out.blob.size)}`
+                      : `${formatBytes(p.blob.size)} · ${L.compressing}`}
+                </span>
                 {p.mime === "application/pdf" ? (
                   <div className="pdf">PDF</div>
                 ) : (

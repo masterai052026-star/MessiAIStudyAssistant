@@ -17,6 +17,7 @@
 | T-018 | GRD-04 student Chấm bài self-check with family Gemini skill | In Review | 90% | AI agent |  | On Track |  | Disabled on owner request 2026-12-02 (Claude only); re-enable later via Settings → optional Gemini section |
 | T-019 | AI-03/GRD-05 Claude API grading + AI Budget & Usage Management | In Review | 85% | AI agent |  | On Track |  | Owner: Anthropic workspace + spend limit + key in .env; enable provider + mode API; grade 3-5 real submissions and compare with own grading |
 | T-020 | NOTIFY-01 parent e-mail + REP-01 learning progress | In Review | 85% | AI agent |  | On Track |  | Owner: Gmail App password in .env, send test e-mail |
+| T-021 | GRD-06 AI result visibility A/B/C + upload without question + client downscale | In Review | 90% | AI agent |  | On Track |  | Owner picks A/B/C, switches mode to API and regrades #79/#73 |
 | T-012 | Integration, E2E, accessibility, security, performance tests | Not Started | 0% | AI agent |  | On Track |  | Choose E2E tool (proposed Playwright) with owner |
 | T-013 | Grading benchmark fixtures (parent-reviewed) | Not Started | 0% | Parent + AI agent |  | On Track |  | Owner decides fixture source |
 | T-014 | Confirm curriculum/book series and English baseline | Not Started | 0% | Parent |  | On Track |  | Owner confirms book series |

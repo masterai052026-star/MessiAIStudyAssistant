@@ -10,6 +10,7 @@ import { readFile } from "./storage";
 import { worstCaseCost, estimateInputTokens, costOf } from "./llm-catalog";
 import { gradeWithClaude, type GradeInput } from "./llm-grader";
 import { notifyParentGraded } from "./notify";
+import { getVisibility, shouldAutoAccept } from "./result-visibility";
 
 const MAX_ATTEMPTS = 3;
 const JOB_TIMEOUT_SEC = 600; // > API timeout (120 s) x retries, so a running API call is never re-queued mid-flight
@@ -271,12 +272,27 @@ async function runApiJob(job: { id: number; submission_id: number; mode: AiMode;
   }
 
   const p = prep.provider;
+  const visibility = await getVisibility();
   const cost = costOf(res.inputTokens, res.outputTokens, Number(p.input_price_per_mtok), Number(p.output_price_per_mtok));
   await tx(async (c) => {
     await settle(c, prep.usageId, res.inputTokens, res.outputTokens, cost);
     await exec("UPDATE ai_usage SET outcome=$2, error=$3, latency_ms=$4, request_id=$5, model=$6 WHERE id=$1",
       [prep.usageId, res.outcome, res.outcome === "ok" ? null : res.error, Date.now() - started, res.requestId, res.model], c);
-    if (res.outcome === "ok") {
+    if (res.outcome === "ok" && shouldAutoAccept(visibility, "ai", res.score)) {
+      // Mode B (owner setting): accept the AI result at once; earlier accepted result is superseded, history kept.
+      const prev = await supersedeAccepted(c, job.submission_id);
+      await exec("UPDATE grading_results SET status='superseded' WHERE submission_id=$1 AND status='pending_review'", [job.submission_id], c);
+      const row = await one<{ id: number }>(
+        `INSERT INTO grading_results (submission_id, revision, source, status, score, max_score, provisional, confidence, payload, reason, supersedes_id, reviewed_at)
+         VALUES ($1,$2,'ai','accepted',$3,$4,$5,'medium',$6,'auto_accept',$7,now()) RETURNING id`,
+        [job.submission_id, await nextRevision(c, job.submission_id), res.score, prep.maxScore, !prep.input.answerKey, JSON.stringify(res.payload), prev],
+        c,
+      );
+      await exec("UPDATE submissions SET status='accepted', updated_at=now() WHERE id=$1", [job.submission_id], c);
+      await exec("UPDATE grading_jobs SET status='done', error=NULL, updated_at=now() WHERE id=$1", [job.id], c);
+      await refreshMastery(c, job.submission_id);
+      await audit(null, "grading.auto_accept", "grading_result", row!.id, { submission: job.submission_id, score: res.score }, c);
+    } else if (res.outcome === "ok") {
       await exec(
         `INSERT INTO grading_results (submission_id, revision, source, status, score, max_score, provisional, confidence, payload)
          VALUES ($1,$2,'ai','pending_review',$3,$4,$5,'medium',$6)`,

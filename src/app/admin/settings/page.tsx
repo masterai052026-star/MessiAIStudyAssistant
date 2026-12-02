@@ -4,7 +4,8 @@ import { getSetting, all } from "@/lib/db";
 import { SETTING_ENABLED, SETTING_SKILL, SETTING_TRIGGER, skillSettingFor, SKILL_INSTRUCTIONS } from "@/lib/gemini";
 import { Flash } from "@/components/ui";
 import { PasswordForm } from "@/components/PasswordForm";
-import { setAiModeAction, setUploadLimitsAction, setStudentGeminiAction, setNotifyAction, sendTestEmailAction } from "@/app/actions/admin";
+import { setAiModeAction, setUploadLimitsAction, setStudentGeminiAction, setNotifyAction, sendTestEmailAction, setResultVisibilityAction } from "@/app/actions/admin";
+import { getVisibility } from "@/lib/result-visibility";
 import { smtpConfigured } from "@/lib/notify";
 import { apiReadiness } from "@/lib/ai";
 import { findModel } from "@/lib/llm-catalog";
@@ -16,6 +17,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const sp = await searchParams;
   const mode = await getSetting("ai_mode", "manual");
   const ready = await apiReadiness();
+  const visibility = await getVisibility();
   const modelLabel = ready.provider ? findModel(ready.provider.model)?.label ?? ready.provider.model : "—";
   const subjects = await all<{ code: string; name_vi: string; name_en: string }>("SELECT DISTINCT ON (code) code, name_vi, name_en FROM subjects ORDER BY code, id");
   const parentEmail = await getSetting("parent_email", "");
@@ -91,6 +93,36 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           <PasswordForm t={t} />
         </section>
       </div>
+      <section className="card" id="visibility">
+        <h2>{t("vis.title")}</h2>
+        <p className="muted">{t("vis.hint")}</p>
+        <form action={setResultVisibilityAction} className="stack" style={{ maxWidth: "none" }}>
+          <fieldset>
+            <legend>{t("vis.legend")}</legend>
+            {(["show_pending", "auto_accept", "parent_first"] as const).map((v) => (
+              <label key={v} className="check">
+                <input type="radio" name="visibility" value={v} defaultChecked={visibility === v} />
+                <span>
+                  <strong>{t(`vis.${v}`)}</strong>
+                  {v === "show_pending" && <span className="badge badge-accepted" style={{ marginLeft: "0.4rem" }}>{t("vis.recommended")}</span>}
+                  <br />
+                  <span className="muted">{t(`vis.${v}_desc`)}</span>
+                </span>
+              </label>
+            ))}
+          </fieldset>
+          {visibility !== "auto_accept" && (
+            <label className="check">
+              <input type="checkbox" name="confirm_auto" />
+              <span>{t("vis.confirm_auto")}</span>
+            </label>
+          )}
+          <p className="muted" style={{ fontSize: "0.85rem" }}>{t("vis.applies")}</p>
+          <button className="btn" type="submit">
+            {t("common.save")}
+          </button>
+        </form>
+      </section>
       <section className="card" id="notify">
         <h2>{t("notify.title")}</h2>
         <p className="muted">{t("notify.hint")}</p>

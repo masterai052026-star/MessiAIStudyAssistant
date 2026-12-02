@@ -15,7 +15,8 @@
 | FR-CUR-1 | CUR-01 | Grades, subjects (unique per grade), curriculum versions (≤1 active/subject), topic tree, resources (http/https), rubrics (criteria JSON, max = sum) | `actions/admin.ts`, migration 0001 | DB constraints; E2E TBD |
 | FR-SUB-1 | SUB-01 | 1…`max_pages` (default 10) files, each ≤ `max_upload_mb` (default 10); type by magic bytes JPG/PNG/PDF; all validated before any write; files in private storage | `api/submissions/route.ts`, `lib/files.ts`, `lib/storage.ts` | `rbac-files.test.ts` |
 | FR-SUB-2 | SUB-01 | Client: camera (getUserMedia), denied → message + upload; rotate 90°, crop per side ≤40 %, reorder, retake, remove | `components/ScanForm.tsx` | Manual/E2E TBD |
-| FR-GRD-1 | GRD-01 | Question < 3 chars and no assignment question → `needs_clarification`, no job | `needsClarification` | `grading-core.test.ts` |
+| FR-GRD-1 | GRD-01 | Every upload with ≥1 valid page + subject is queued (question optional since 2026-12-02); `needs_clarification` only when the parent requests it | `api/submissions` | browser test 2026-12-02 |
+| FR-SUB-3 | SUB-01 | Client downscales photos to ≤1600 px long edge, JPEG 85 %, after rotate/crop; shows size before → after; size limit applies to the uploaded (compressed) file | `lib/image-size.ts`, `ScanForm.tsx` | `image-size.test.ts`, browser test |
 | FR-GRD-2 | GRD-02 | Jobs with unique idempotency key; claim with `FOR UPDATE SKIP LOCKED`; max 3 attempts; running > 120 s requeued; retry reuses key | `lib/grading.ts` | Integration TBD |
 | FR-GRD-3 | GRD-02 | Mock draft: no answer → score null; no key → provisional; comparable → full/0 within bounds; always `pending_review` | `draftFromAvailableData` | `grading-core.test.ts` |
 | FR-GRD-4 | GRD-03 | Accept / override / import create or promote one accepted revision (partial unique index), supersede previous, record reviewer/reason/time; rebuild mastery evidence for that submission | `acceptResult`, `overrideResult` | Integration TBD |

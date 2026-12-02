@@ -22,7 +22,7 @@
 ## Business rules
 | ID | Rule | Source |
 |---|---|---|
-| RULE-01 | Missing question or illegible work → clarification; never invent text or score | GRD-01 |
+| RULE-01 | Question text is optional (owner 2026-12-02); illegible work → no score, parent grades or requests clarification; never invent text or score | GRD-01 |
 | RULE-02 | Score must lie within rubric bounds (default 10 when no rubric) | GRD-02 |
 | RULE-03 | Uncertain/automatic results → pending parent review | GRD-02, Release gate |
 | RULE-04 | Overrides keep original result, revision, reviewer, reason, timestamps | GRD-03 |

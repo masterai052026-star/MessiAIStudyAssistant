@@ -4,6 +4,8 @@ import { requireUser } from "@/lib/auth";
 import { getT, nameOf } from "@/i18n/server";
 import { one, all, getSetting } from "@/lib/db";
 import { SETTING_ENABLED } from "@/lib/gemini";
+import { getVisibility, studentSeesPending } from "@/lib/result-visibility";
+import { stepSummary } from "@/lib/gemini";
 import { StatusBadge, BackLink, fmtDateTime, fmtScore } from "@/components/ui";
 import { StatusPoller } from "@/components/StatusPoller";
 import { ResultView } from "@/components/ResultView";
@@ -20,8 +22,13 @@ export default async function StudentSubmission({ params }: { params: Promise<{ 
   );
   if (!s) notFound();
   const pages = await all<{ id: number; page_no: number; mime: string }>("SELECT id, page_no, mime FROM submission_pages WHERE submission_id=$1 ORDER BY page_no", [s.id]);
-  // Students only ever see the ACCEPTED result; pending/superseded results stay with the parent.
+  // Students see the ACCEPTED result; in mode A (show_pending) also the latest AI draft, clearly labelled.
   const accepted = await one<ResultRow>("SELECT * FROM grading_results WHERE submission_id=$1 AND status='accepted'", [s.id]);
+  const aiDraft =
+    !accepted && studentSeesPending(await getVisibility())
+      ? await one<ResultRow>("SELECT * FROM grading_results WHERE submission_id=$1 AND source='ai' AND status='pending_review' ORDER BY revision DESC LIMIT 1", [s.id])
+      : undefined;
+  const draftSteps = aiDraft ? stepSummary(aiDraft.payload.steps) : null;
   const statusLabels = Object.fromEntries(["queued", "grading", "awaiting_review", "accepted", "failed", "needs_clarification"].map((k) => [k, t(`status.${k}` as never)]));
   return (
     <>
@@ -46,7 +53,21 @@ export default async function StudentSubmission({ params }: { params: Promise<{ 
           {s.clarification_note === "missing_question" ? t("submission.missing_question") : t("submission.clarify_note", { note: s.clarification_note ?? "" })}
         </div>
       )}
-      {s.status === "awaiting_review" && <p className="flash flash-warn">{t("submission.waiting_parent")}</p>}
+      {s.status === "awaiting_review" && !aiDraft && <p className="flash flash-warn">{t("submission.waiting_parent")}</p>}
+      {aiDraft && draftSteps && (
+        <section className="card result-box">
+          <div className="spread">
+            <h2 style={{ margin: 0 }}>{t("vis.draft_title")}</h2>
+            <strong className="score-big">{aiDraft.score === null ? t("selfcheck.no_score") : fmtScore(aiDraft.score, aiDraft.max_score)}</strong>
+          </div>
+          <div className="row" style={{ margin: "0.5rem 0" }}>
+            <span className="badge badge-accepted">{t("selfcheck.right_n", { n: draftSteps.right })}</span>
+            <span className="badge badge-failed">{t("selfcheck.wrong_n", { n: draftSteps.wrong })}</span>
+            <span className="badge badge-awaiting_review">{t("vis.not_reviewed")}</span>
+          </div>
+          <ResultView t={t} r={aiDraft} />
+        </section>
+      )}
       <section className="card">
         <h2>{t("field.question")}</h2>
         <p className="pre">{s.question_text || "—"}</p>

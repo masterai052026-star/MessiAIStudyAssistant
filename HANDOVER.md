@@ -1,6 +1,6 @@
 # HANDOVER
 
-_Last updated: 2026-12-02 (end of session S-2026-12-02-01, Claude Code). Recovery context only — `management/Project_Progress.xlsx` is authoritative; `TASKS.md` is its generated snapshot._
+_Last updated: 2026-12-02 (end of session S-2026-12-02-01, Claude Code). Recovery context only — `management/Project_Progress.xlsx` is authoritative; `TASKS.md` is its generated snapshot._Progress.xlsx` is authoritative; `TASKS.md` is its generated snapshot._
 
 ## Where the project stands
 | Area | State | Ref |
@@ -13,30 +13,35 @@ _Last updated: 2026-12-02 (end of session S-2026-12-02-01, Claude Code). Recover
 | **AI Budget & Usage** (`/admin/ai-usage`): model, prices, monthly/daily USD, per-student calls/day, pages, tokens, effort, key check, call log, breakdowns, forecast | In Review | T-019 |
 | Parent e-mail on submission (Settings → Email thông báo; SMTP in `.env`) | In Review; SMTP not configured yet | T-020 |
 | Learning progress per subject (`/admin/reports` "Quá trình học tập", `/student/progress`) | In Review | T-020 |
+| AI result visibility A/B/C (Settings → "Cách trả kết quả AI cho con"), upload without question, client photo downscale (≤1600 px JPEG 85 %) | In Review (browser + integration tested) | T-021, ADR-0005 amendment |
 | Student self-check with Gemini **skill** (`/student/grading`) | Built, **DISABLED on owner request 2026-12-02** ("only Claude"); code kept, re-enable in Settings → optional Gemini section | T-018, ADR-0004 |
 
 ## Live configuration (DB, 2026-12-02)
 - `ai_mode = manual` (parent grades). "AI qua API" can only be selected when the readiness checklist in Settings is all ✔.
-- Provider "Anthropic Claude": model `claude-sonnet-5-5`, **enabled=false, child_data_approved=false**, monthly limit USD 4, daily 0.50, 20 calls/student/day, 6 pages, 8000 output tokens, effort medium.
-- `student_gemini_enabled = false`; `notify_on_submit = false`; `parent_email` empty.
+- `ANTHROPIC_API_KEY` present in `.env` (added by owner 2026-12-02; free `models.retrieve` check OK; running server sees it). Anthropic org: USD 5 prepaid credit, auto-reload OFF.
+- Provider "Anthropic Claude": model `claude-sonnet-5-5`, **enabled=true, child_data_approved=true** (owner, 2026-12-02), monthly limit USD 4, daily 0.50, 20 calls/student/day, 6 pages, 8000 output tokens, effort medium. `ai_mode` is still **manual** until the owner selects "AI qua API" in Settings.
+- Owner submissions #7 and #73 are `needs_clarification` (old missing-question rule) and #79 is `awaiting_review` (manual mode); the owner can press "Chấm lại" after switching to API.
+- `student_gemini_enabled = false`. Parent e-mail + notify toggle set by owner (SMTP not configured yet, so no mail is sent).
+- `ai_result_visibility` = default **C parent_first** (options A show_pending / B auto_accept in Settings → "Cách trả kết quả AI cho con").
+- Question text is optional on upload (photo + subject); photos are downscaled client-side to ≤1600 px JPEG 85 %.
 - Owner's parent account exists (`/setup` closed). Tests use only `zz_*` synthetic users and delete them.
 
 ## Git
-Remote `origin` = GitHub `masterai052026-star/MessiAIStudyAssistant`. Branch `main` @ `deef32d` (all work of 2026-12-01/02 committed and pushed; working tree clean). Old branch `feat/ui-dark-navy` on remote equals an earlier main (can be deleted with owner approval).
+Remote `origin` = GitHub `masterai052026-star/MessiAIStudyAssistant`. Branch `main`: all work up to end of session S-2026-12-02-01 committed and pushed (see `git log -1`; working tree clean). Old branch `feat/ui-dark-navy` on remote equals an earlier main (can be deleted with owner approval).
 
 ## Owner decisions recorded
 Next.js + PostgreSQL (ADR-0001) · AI results always **parent-reviewed** before they count · Claude chosen over Gemini API (Gemini API terms forbid apps likely used by under-18s) and OpenAI (ZDR needed for under-13 data) — ADR-0005, D-04 · Sonnet 5.5 default, model selectable · prepaid ~USD 4–5, auto-reload off, monthly cap in app and on Anthropic Console · Gemini skill self-check disabled, may be re-activated later · port 3002 · work directly on `main`, commit/push only when the owner asks.
 
 ## Exact next actions
-1. **Owner (to start real AI grading):** console.anthropic.com → dedicated workspace + monthly spend limit → prepaid USD 4–5 (auto-reload OFF) → API key in that workspace → add `ANTHROPIC_API_KEY=...` to `.env` (never paste in chat) → restart `npm run dev` → Admin → Ngân sách AI → "Kiểm tra key" → tick Bật + Đã duyệt + xác nhận → Save → Cài đặt → "AI qua API".
-2. **Owner (optional e-mail):** Gmail App password → `SMTP_*` lines in `.env` (template in Settings and `.env.example`) → Settings → email + toggle → "Gửi email thử".
-3. **Agent, after the first 3–5 real gradings:** compare AI vs parent scores (T-013 benchmark), check real cost per submission in the AI Budget log, tune effort/model if needed.
-4. **Agent backlog:** T-012 (agree E2E tool, proposed Playwright; a11y/viewport checks), T-014 (curriculum topics — owner), T-015 P1 (FB-01, ENG-01/02, TUT-01, LRN-01 rest), T-017 (hosting/HTTPS/backup — owner).
+1. **Owner (start real AI grading, all prerequisites ✔):** Settings → Chế độ chấm bài → **"AI qua API"** → Save; Settings → "Cách trả kết quả AI cho con" → choose A (recommended) / B / C → Save; Duyệt bài → #79 (and #73, #7) → **"Chấm lại"**.
+2. **Owner (optional e-mail):** Gmail App password → `SMTP_*` lines in `.env` (template in Settings / `.env.example`) → restart → "Gửi email thử".
+3. **Agent, after the first 3–5 real gradings:** compare AI vs parent scores (T-013), read real cost per submission in Ngân sách AI → Nhật ký, tune model/effort if needed; check the AI handles photos without typed question.
+4. **Agent backlog:** T-012 (E2E tool, proposed Playwright; a11y/viewport checks), T-014 (curriculum topics — owner), T-015 P1 (FB-01, ENG-01/02, TUT-01, LRN-01 rest), T-017 (hosting/HTTPS/backup — owner).
 
 ## How to resume (verified commands)
 ```
 npm run dev                      # port check from 3002 + migrations + server → http://localhost:3002
-npm run typecheck && npm test    # 91 tests (unit + integration vs local mock Anthropic; needs DATABASE_URL)
+npm run typecheck && npm test    # 102 tests (unit + integration vs local mock Anthropic; needs DATABASE_URL)
 npm run build
 npm run db:migrate -- --status   # expect 0001..0003 applied
 .venv/Scripts/python scripts/usdf_tools.py validate

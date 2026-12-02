@@ -5,7 +5,6 @@ import { canAccessStudent } from "@/lib/rbac";
 import { one, exec, tx, getSetting } from "@/lib/db";
 import { checkFile } from "@/lib/files";
 import { saveFile, deleteFile } from "@/lib/storage";
-import { needsClarification } from "@/lib/grading-core";
 import { enqueue, kickWorker } from "@/lib/grading";
 import { audit } from "@/lib/audit";
 import { sameOrigin } from "@/lib/http";
@@ -75,23 +74,23 @@ export async function POST(req: Request) {
   const keys: string[] = [];
   try {
     for (const c of checked) keys.push(saveFile(c.buf, c.mime));
-    const clarify = needsClarification(question);
+    // Owner decision 2026-12-02: photo + subject is enough; the grader reads the question from the pages.
     const subId = await tx(async (cl) => {
       const s = await one<{ id: number }>(
         `INSERT INTO submissions (student_id, assignment_id, subject_id, topic_id, rubric_id, question_text, answer_key, student_answer_text, status, clarification_note, created_by)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`,
-        [studentId, assignmentId, subjectId, topicId, rubricId, question, answerKey, studentAnswer, clarify ? "needs_clarification" : "queued", clarify ? "missing_question" : null, u.userId],
+        [studentId, assignmentId, subjectId, topicId, rubricId, question, answerKey, studentAnswer, "queued", null, u.userId],
         cl,
       );
       for (let i = 0; i < checked.length; i++) {
         await exec("INSERT INTO submission_pages (submission_id, page_no, storage_key, mime, size_bytes) VALUES ($1,$2,$3,$4,$5)", [s!.id, i + 1, keys[i], checked[i].mime, checked[i].buf.length], cl);
       }
-      if (!clarify) await enqueue(cl, s!.id, `sub:${s!.id}:initial`);
-      await audit(u.userId, "submission.create", "submission", s!.id, { pages: checked.length, clarify }, cl);
+      await enqueue(cl, s!.id, `sub:${s!.id}:initial`);
+      await audit(u.userId, "submission.create", "submission", s!.id, { pages: checked.length }, cl);
       return s!.id;
     });
     kickWorker();
-    return NextResponse.json({ id: subId, status: needsClarification(question) ? "needs_clarification" : "queued" }, { status: 201 });
+    return NextResponse.json({ id: subId, status: "queued" }, { status: 201 });
   } catch (e) {
     for (const k of keys) deleteFile(k);
     console.error("[submissions]", e instanceof Error ? e.message : e);

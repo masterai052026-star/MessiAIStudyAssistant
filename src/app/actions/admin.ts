@@ -24,6 +24,7 @@ import { LINK_COOKIE } from "@/lib/http";
 import { findModel } from "@/lib/llm-catalog";
 import { checkKey } from "@/lib/llm-grader";
 import { apiReadiness, type Provider } from "@/lib/ai";
+import { VISIBILITY_SETTING, toVisibility } from "@/lib/result-visibility";
 import { isValidEmail, smtpConfigured, sendMail } from "@/lib/notify";
 import { SETTING_ENABLED, SETTING_SKILL, SETTING_TRIGGER, skillSettingFor, isValidSkillName, toTrigger } from "@/lib/gemini";
 
@@ -494,4 +495,15 @@ export async function setStudentGeminiAction(f: FormData) {
   });
   revalidatePath("/admin/settings");
   redirect("/admin/settings?ok=saved#gemini");
+}
+
+/** How AI results reach the student (A show_pending / B auto_accept / C parent_first). B needs a confirmation tick. */
+export async function setResultVisibilityAction(f: FormData) {
+  const u = await admin();
+  const v = toVisibility(s(f, "visibility"));
+  const prev = (await one<{ value: string }>("SELECT value FROM settings WHERE key=$1", [VISIBILITY_SETTING]))?.value;
+  if (v === "auto_accept" && prev !== "auto_accept" && f.get("confirm_auto") !== "on") fail("/admin/settings", "confirm_required");
+  await setSetting(VISIBILITY_SETTING, v);
+  await audit(u.userId, "settings.ai_result_visibility", "settings", VISIBILITY_SETTING, { from: prev ?? "parent_first", to: v });
+  redirect("/admin/settings?ok=saved#visibility");
 }

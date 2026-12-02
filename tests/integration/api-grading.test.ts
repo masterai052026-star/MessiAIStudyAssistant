@@ -30,7 +30,7 @@ describe.skipIf(!hasDb)("API grading pipeline (mock Anthropic)", () => {
   // Lazy imports so the module-level pool picks up DATABASE_URL loaded above.
   let db: typeof import("@/lib/db");
   let grading: typeof import("@/lib/grading");
-  const created = { users: [] as number[], providerBackup: null as Record<string, unknown> | null, files: [] as string[], queuedBefore: 0 };
+  const created = { users: [] as number[], providerBackup: null as Record<string, unknown> | null, files: [] as string[], queuedBefore: 0, visibility: null as string | null };
   let studentId = 0, subjectId = 0, providerId = 0;
 
   beforeAll(async () => {
@@ -56,6 +56,7 @@ describe.skipIf(!hasDb)("API grading pipeline (mock Anthropic)", () => {
 
     const p = (await db.one<Record<string, unknown>>("SELECT * FROM ai_providers WHERE api_type='anthropic' ORDER BY id LIMIT 1"))!;
     created.providerBackup = p;
+    created.visibility = (await db.one<{ value: string }>("SELECT value FROM settings WHERE key='ai_result_visibility'"))?.value ?? null;
     providerId = p.id as number;
     await db.exec("UPDATE ai_providers SET enabled=true, child_data_approved=true, model='claude-sonnet-5-5', input_price_per_mtok=2, output_price_per_mtok=10, monthly_cost_limit=4, daily_cost_limit=1, per_student_daily_calls=2, max_pages_per_call=6, max_output_tokens=8000 WHERE id=$1", [providerId]);
 
@@ -78,6 +79,8 @@ describe.skipIf(!hasDb)("API grading pipeline (mock Anthropic)", () => {
         [b.id, b.enabled, b.child_data_approved, b.model, b.input_price_per_mtok, b.output_price_per_mtok, b.monthly_cost_limit, b.daily_cost_limit, b.per_student_daily_calls, b.max_pages_per_call, b.max_output_tokens] as never,
       );
     }
+    if (created.visibility === null) await db.exec("DELETE FROM settings WHERE key='ai_result_visibility'");
+    else await db.exec("UPDATE settings SET value=$1 WHERE key='ai_result_visibility'", [created.visibility]);
     for (const k of created.files) try { fs.unlinkSync(path.join(process.cwd(), "data", "uploads", k)); } catch { /* ignore */ }
     await db.pool().end();
   });
@@ -142,6 +145,26 @@ describe.skipIf(!hasDb)("API grading pipeline (mock Anthropic)", () => {
     const j = await db.one<{ status: string; error: string }>("SELECT status, error FROM grading_jobs WHERE submission_id=$1", [sid]);
     expect(j).toMatchObject({ status: "failed", error: "student_daily_limit" });
     expect((await db.one<{ status: string }>("SELECT status FROM submissions WHERE id=$1", [sid]))!.status).toBe("awaiting_review");
+  });
+
+  it("mode B (auto_accept): AI result accepted at once, audited, parent can still override", async () => {
+    if (created.queuedBefore > 0) return;
+    await db.exec("UPDATE ai_providers SET per_student_daily_calls=0 WHERE id=$1", [providerId]);
+    await db.exec("INSERT INTO settings (key, value) VALUES ('ai_result_visibility','auto_accept') ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value");
+    reply = () => okMessage(9);
+    const sid = await makeSubmission("3/4");
+    await grading.processOne();
+    const r = await db.one<{ status: string; source: string; reason: string; reviewer_id: number | null; score: number }>("SELECT status, source, reason, reviewer_id, score FROM grading_results WHERE submission_id=$1", [sid]);
+    expect(r).toMatchObject({ status: "accepted", source: "ai", reason: "auto_accept", reviewer_id: null, score: 9 });
+    expect((await db.one<{ status: string }>("SELECT status FROM submissions WHERE id=$1", [sid]))!.status).toBe("accepted");
+    expect((await db.one<{ status: string }>("SELECT status FROM grading_jobs WHERE submission_id=$1", [sid]))!.status).toBe("done");
+    // unreadable work is never auto-accepted
+    reply = () => okMessage(null);
+    const sid2 = await makeSubmission("3/4");
+    await grading.processOne();
+    expect((await db.one<{ status: string }>("SELECT status FROM grading_results WHERE submission_id=$1", [sid2]))!.status).toBe("pending_review");
+    expect((await db.one<{ status: string }>("SELECT status FROM submissions WHERE id=$1", [sid2]))!.status).toBe("awaiting_review");
+    await db.exec("UPDATE settings SET value='parent_first' WHERE key='ai_result_visibility'");
   });
 
   it("monthly budget exhausted -> stopped before any call", async () => {

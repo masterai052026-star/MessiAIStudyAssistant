@@ -4,6 +4,7 @@ import { getT, nameOf } from "@/i18n/server";
 import { all } from "@/lib/db";
 import { topicMastery } from "@/lib/queries";
 import { toPeriod } from "@/lib/learning";
+import { getVisibility, studentSeesPending } from "@/lib/result-visibility";
 import { LearningReport } from "@/components/LearningReport";
 import { Empty, StatusBadge, fmtDateTime, fmtScore } from "@/components/ui";
 
@@ -11,12 +12,14 @@ export default async function ProgressPage({ searchParams }: { searchParams: Pro
   const u = await requireUser("student");
   const { t, locale } = await getT();
   const sp = await searchParams;
-  const subs = await all<{ id: number; status: string; created_at: Date; name_vi: string; name_en: string; score: number | null; max_score: number | null }>(
-    `SELECT s.id, s.status, s.created_at, sj.name_vi, sj.name_en, r.score, r.max_score
+  const showDraft = studentSeesPending(await getVisibility());
+  const subs = await all<{ id: number; status: string; created_at: Date; name_vi: string; name_en: string; score: number | null; max_score: number | null; draft_score: number | null; draft_max: number | null }>(
+    `SELECT s.id, s.status, s.created_at, sj.name_vi, sj.name_en, r.score, r.max_score, d.score AS draft_score, d.max_score AS draft_max
      FROM submissions s JOIN subjects sj ON sj.id=s.subject_id
      LEFT JOIN grading_results r ON r.submission_id=s.id AND r.status='accepted'
+     LEFT JOIN LATERAL (SELECT score, max_score FROM grading_results x WHERE x.submission_id=s.id AND x.source='ai' AND x.status='pending_review' AND $2::boolean ORDER BY revision DESC LIMIT 1) d ON true
      WHERE s.student_id=$1 ORDER BY s.created_at DESC LIMIT 100`,
-    [u.studentId],
+    [u.studentId, showDraft],
   );
   const mastery = await topicMastery(u.studentId!);
   return (
@@ -66,7 +69,9 @@ export default async function ProgressPage({ searchParams }: { searchParams: Pro
                   <td>
                     <StatusBadge t={t} status={s.status} />
                   </td>
-                  <td>{fmtScore(s.score, s.max_score)}</td>
+                  <td>
+                    {s.score !== null ? fmtScore(s.score, s.max_score) : s.draft_score !== null ? `${fmtScore(s.draft_score, s.draft_max)} · ${t("vis.ai_short")}` : "—"}
+                  </td>
                 </tr>
               ))}
             </tbody>
