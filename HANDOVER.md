@@ -21,6 +21,9 @@ _Last updated: 2026-12-02 (end of session S-2026-12-02-01, Claude Code). Recover
 - `student_gemini_enabled = false`; `notify_on_submit = false`; `parent_email` empty.
 - Owner's parent account exists (`/setup` closed). Tests use only `zz_*` synthetic users and delete them.
 
+## Git
+Remote `origin` = GitHub `masterai052026-star/MessiAIStudyAssistant`. Branch `main` @ `deef32d` (all work of 2026-12-01/02 committed and pushed; working tree clean). Old branch `feat/ui-dark-navy` on remote equals an earlier main (can be deleted with owner approval).
+
 ## Owner decisions recorded
 Next.js + PostgreSQL (ADR-0001) · AI results always **parent-reviewed** before they count · Claude chosen over Gemini API (Gemini API terms forbid apps likely used by under-18s) and OpenAI (ZDR needed for under-13 data) — ADR-0005, D-04 · Sonnet 5.5 default, model selectable · prepaid ~USD 4–5, auto-reload off, monthly cap in app and on Anthropic Console · Gemini skill self-check disabled, may be re-activated later · port 3002 · work directly on `main`, commit/push only when the owner asks.
 
