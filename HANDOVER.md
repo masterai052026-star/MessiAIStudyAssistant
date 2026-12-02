@@ -43,7 +43,7 @@ Next.js + PostgreSQL (ADR-0001) · AI results always **parent-reviewed** before 
 ## How to resume (verified commands)
 ```
 npm run dev                      # port check from 3002 + migrations + server → http://localhost:3002
-npm run typecheck && npm test    # 112 tests (unit + integration vs local mock Anthropic; needs DATABASE_URL)
+npm run typecheck && npm test    # 116 tests (unit + integration vs local mock Anthropic; needs DATABASE_URL)
 npm run build
 npm run db:migrate -- --status   # expect 0001..0004 applied
 .venv/Scripts/python scripts/usdf_tools.py validate

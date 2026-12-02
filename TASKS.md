@@ -19,6 +19,7 @@
 | T-020 | NOTIFY-01 parent e-mail + REP-01 learning progress | In Review | 85% | AI agent |  | On Track |  | Owner: Gmail App password in .env, send test e-mail |
 | T-021 | GRD-06 AI result visibility A/B/C + upload without question + client downscale | In Review | 90% | AI agent |  | On Track |  | Owner reviews #108; optionally regrade #79/#73/#7 |
 | T-023 | AI Budget charts + wide provider card + Media management (ADM-02) | In Review | 90% | AI agent |  | On Track |  | Owner restarts npm run dev, reviews Quản lý ảnh and Ngân sách AI |
+| T-024 | Submission list columns (AI score / parent score / parent graded) + call log beside monthly charts | In Review | 90% | AI agent |  | On Track |  | Owner reviews Duyệt bài, Tiến bộ, Ngân sách AI |
 | T-012 | Integration, E2E, accessibility, security, performance tests | Not Started | 0% | AI agent |  | On Track |  | Choose E2E tool (proposed Playwright) with owner |
 | T-013 | Grading benchmark fixtures (parent-reviewed) | Not Started | 0% | Parent + AI agent |  | On Track |  | Owner decides fixture source |
 | T-014 | Confirm curriculum/book series and English baseline | Not Started | 0% | Parent |  | On Track |  | Owner confirms book series |

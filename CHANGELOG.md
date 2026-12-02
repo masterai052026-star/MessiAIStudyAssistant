@@ -3,6 +3,9 @@
 All notable changes are recorded here (Keep a Changelog format, semantic versioning).
 
 ## [Unreleased]
+### Changed
+- Submission lists (admin Duyệt bài, student Tiến bộ): the status column is replaced by **Điểm AI** (newest AI score; for the student only when the visibility setting allows), **Điểm phụ huynh** (score the parent confirmed or entered) and **Phụ huynh** (Đã chấm / Chưa chấm). Shared logic in `lib/submission-view.ts`.
+- AI Budget: the API call log now sits beside "Đã dùng bao nhiêu trong tháng" (compact columns, scrollable).
 ### Added
 - **Media management** (Admin → Quản lý ảnh, ADM-02): every uploaded photo/PDF with name, size, upload date, subject and submission; filters and sort; stats (stored, freed, free disk); delete one or many files with confirmation to free disk space — the submission, scores, feedback and progress are kept. Migration 0004.
 ### Changed

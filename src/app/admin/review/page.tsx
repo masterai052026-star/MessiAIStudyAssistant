@@ -3,9 +3,11 @@ import { requireUser } from "@/lib/auth";
 import { getT, nameOf } from "@/i18n/server";
 import { all, getSetting } from "@/lib/db";
 import { linkedStudents, pickStudentId, gradeOfStudent, subjectsForGrade, activeTopicsForGrade } from "@/lib/queries";
-import { Empty, StatusBadge, fmtDateTime } from "@/components/ui";
+import { Empty, fmtDateTime } from "@/components/ui";
 import { ScanForm } from "@/components/ScanForm";
 import { scanLabels } from "@/lib/scan-labels";
+import { LIST_JOINS, LIST_COLUMNS, type ListFacts } from "@/lib/submission-view";
+import { AiScoreCell, ParentScoreCell, ParentDoneCell } from "@/components/SubmissionStatus";
 
 const FILTERS = ["open", "accepted", "all"] as const;
 
@@ -15,9 +17,10 @@ export default async function ReviewList({ searchParams }: { searchParams: Promi
   const sp = await searchParams;
   const f = (FILTERS as readonly string[]).includes(sp.f ?? "") ? sp.f! : "open";
   const statusFilter = f === "open" ? ["queued", "grading", "awaiting_review", "needs_clarification", "failed"] : f === "accepted" ? ["accepted"] : null;
-  const rows = await all<{ id: number; status: string; created_at: Date; student: string; name_vi: string; name_en: string; question_text: string | null }>(
-    `SELECT s.id, s.status, s.created_at, us.display_name AS student, sj.name_vi, sj.name_en, s.question_text
+  const rows = await all<ListFacts & { id: number; created_at: Date; student: string; name_vi: string; name_en: string; question_text: string | null }>(
+    `SELECT s.id, s.status, s.created_at, us.display_name AS student, sj.name_vi, sj.name_en, s.question_text, ${LIST_COLUMNS}
      FROM submissions s JOIN students st ON st.id=s.student_id JOIN users us ON us.id=st.user_id JOIN subjects sj ON sj.id=s.subject_id
+     ${LIST_JOINS}
      WHERE s.student_id = ANY($1::int[]) AND ($2::text[] IS NULL OR s.status = ANY($2::text[]))
      ORDER BY s.created_at DESC LIMIT 200`,
     [u.linkedStudentIds, statusFilter],
@@ -48,7 +51,9 @@ export default async function ReviewList({ searchParams }: { searchParams: Promi
                 <th>{t("field.subject")}</th>
                 <th>{t("field.question")}</th>
                 <th>{t("common.date")}</th>
-                <th>{t("common.status")}</th>
+                <th>{t("sv.col_ai_score")}</th>
+                <th>{t("sv.col_parent_score")}</th>
+                <th>{t("sv.col_parent")}</th>
               </tr>
             </thead>
             <tbody>
@@ -62,7 +67,13 @@ export default async function ReviewList({ searchParams }: { searchParams: Promi
                   <td>{r.question_text ? (r.question_text.length > 60 ? r.question_text.slice(0, 60) + "…" : r.question_text) : "—"}</td>
                   <td>{fmtDateTime(r.created_at, locale)}</td>
                   <td>
-                    <StatusBadge t={t} status={r.status} />
+                    <AiScoreCell t={t} f={r} mayShowPending />
+                  </td>
+                  <td>
+                    <ParentScoreCell f={r} />
+                  </td>
+                  <td>
+                    <ParentDoneCell t={t} f={r} />
                   </td>
                 </tr>
               ))}

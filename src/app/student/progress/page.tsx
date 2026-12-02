@@ -6,20 +6,22 @@ import { topicMastery } from "@/lib/queries";
 import { toPeriod } from "@/lib/learning";
 import { getVisibility, studentSeesPending } from "@/lib/result-visibility";
 import { LearningReport } from "@/components/LearningReport";
-import { Empty, StatusBadge, fmtDateTime, fmtScore } from "@/components/ui";
+import { Empty, fmtDateTime } from "@/components/ui";
+import { LIST_JOINS, LIST_COLUMNS, type ListFacts } from "@/lib/submission-view";
+import { AiScoreCell, ParentScoreCell, ParentDoneCell } from "@/components/SubmissionStatus";
 
 export default async function ProgressPage({ searchParams }: { searchParams: Promise<{ days?: string }> }) {
   const u = await requireUser("student");
   const { t, locale } = await getT();
   const sp = await searchParams;
   const showDraft = studentSeesPending(await getVisibility());
-  const subs = await all<{ id: number; status: string; created_at: Date; name_vi: string; name_en: string; score: number | null; max_score: number | null; draft_score: number | null; draft_max: number | null }>(
-    `SELECT s.id, s.status, s.created_at, sj.name_vi, sj.name_en, r.score, r.max_score, d.score AS draft_score, d.max_score AS draft_max
+  // Unreviewed AI scores are shown to the student only when the visibility setting allows it (mode A).
+  const subs = await all<ListFacts & { id: number; created_at: Date; name_vi: string; name_en: string }>(
+    `SELECT s.id, s.status, s.created_at, sj.name_vi, sj.name_en, ${LIST_COLUMNS}
      FROM submissions s JOIN subjects sj ON sj.id=s.subject_id
-     LEFT JOIN grading_results r ON r.submission_id=s.id AND r.status='accepted'
-     LEFT JOIN LATERAL (SELECT score, max_score FROM grading_results x WHERE x.submission_id=s.id AND x.source='ai' AND x.status='pending_review' AND $2::boolean ORDER BY revision DESC LIMIT 1) d ON true
+     ${LIST_JOINS}
      WHERE s.student_id=$1 ORDER BY s.created_at DESC LIMIT 100`,
-    [u.studentId, showDraft],
+    [u.studentId],
   );
   const mastery = await topicMastery(u.studentId!);
   return (
@@ -54,8 +56,9 @@ export default async function ProgressPage({ searchParams }: { searchParams: Pro
                 <th>#</th>
                 <th>{t("field.subject")}</th>
                 <th>{t("common.date")}</th>
-                <th>{t("common.status")}</th>
-                <th>{t("field.score")}</th>
+                <th>{t("sv.col_ai_score")}</th>
+                <th>{t("sv.col_parent_score")}</th>
+                <th>{t("sv.col_parent")}</th>
               </tr>
             </thead>
             <tbody>
@@ -67,10 +70,13 @@ export default async function ProgressPage({ searchParams }: { searchParams: Pro
                   <td>{nameOf(s, locale)}</td>
                   <td>{fmtDateTime(s.created_at, locale)}</td>
                   <td>
-                    <StatusBadge t={t} status={s.status} />
+                    <AiScoreCell t={t} f={s} mayShowPending={showDraft} />
                   </td>
                   <td>
-                    {s.score !== null ? fmtScore(s.score, s.max_score) : s.draft_score !== null ? `${fmtScore(s.draft_score, s.draft_max)} · ${t("vis.ai_short")}` : "—"}
+                    <ParentScoreCell f={s} />
+                  </td>
+                  <td>
+                    <ParentDoneCell t={t} f={s} />
                   </td>
                 </tr>
               ))}

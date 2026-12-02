@@ -58,6 +58,7 @@ export default async function AiBudgetPage({ searchParams }: { searchParams: Pro
         <Stat label={t("aib.tokens")} value={`${(sum.input_tokens / 1000).toFixed(1)}k / ${(sum.output_tokens / 1000).toFixed(1)}k`} hint={t("aib.tokens_hint")} />
       </div>
 
+      <div className="budget-top">
       <section className="card">
         <h2>{t("aib.chart_title")}</h2>
         <div className="donut-row">
@@ -100,6 +101,51 @@ export default async function AiBudgetPage({ searchParams }: { searchParams: Pro
         </div>
       </section>
 
+      <section className="card calls-card">
+        <h2>{t("aib.calls")}</h2>
+        {calls.length === 0 ? (
+          <Empty>{t("aib.no_calls")}</Empty>
+        ) : (
+          <div className="table-wrap calls-scroll">
+            <table className="calls-table">
+              <thead>
+                <tr>
+                  <th>{t("common.date")}</th>
+                  <th>{t("aib.col_submission")}</th>
+                  <th>{t("aib.tokens_io")}</th>
+                  <th>{t("aib.cost")}</th>
+                  <th>{t("aib.outcome")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {calls.map((c) => (
+                  <tr key={c.id}>
+                    <td style={{ whiteSpace: "nowrap" }}>{fmtDateTime(c.created_at, locale)}</td>
+                    <td>
+                      {c.submission_id ? <Link href={`/admin/review/${c.submission_id}`}>#{c.submission_id}</Link> : "—"}
+                      <div className="muted small">
+                        {[c.subject, c.student].filter(Boolean).join(" · ") || "—"}
+                      </div>
+                    </td>
+                    <td title={c.model ?? c.provider}>
+                      {c.input_tokens === null ? "—" : `${c.input_tokens} / ${c.output_tokens}`}
+                      {c.latency_ms !== null && <div className="muted small">{(c.latency_ms / 1000).toFixed(1)}s · {c.model ?? c.provider}</div>}
+                    </td>
+                    <td>{c.status === "reserved" ? `${usd(c.reserved_cost, 4)}*` : c.cost === null ? "—" : usd(c.cost, 4)}</td>
+                    <td>
+                      <StatusBadge t={t} status={c.outcome ? `out_${c.outcome}` : c.status} />
+                      {c.error && <div className="muted small" style={{ overflowWrap: "anywhere" }}>{c.error}</div>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <p className="muted small" style={{ marginBottom: 0 }}>{t("aib.reserved_note")}</p>
+      </section>
+      </div>
+
       <section className="card">
         <h2>{t("aib.daily")}</h2>
         <div className="spark" role="img" aria-label={t("aib.daily_aria")}>
@@ -135,54 +181,6 @@ export default async function AiBudgetPage({ searchParams }: { searchParams: Pro
         <BreakdownTable t={t} title={t("aib.by_subject")} rows={bySubject} />
       </div>
 
-      <h2>{t("aib.calls")}</h2>
-      {calls.length === 0 ? (
-        <Empty>{t("aib.no_calls")}</Empty>
-      ) : (
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>{t("common.date")}</th>
-                <th>{t("field.student")}</th>
-                <th>{t("field.subject")}</th>
-                <th>{t("aib.model")}</th>
-                <th>{t("aib.tokens_io")}</th>
-                <th>{t("aib.cost")}</th>
-                <th>{t("aib.latency")}</th>
-                <th>{t("aib.outcome")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {calls.map((c) => (
-                <tr key={c.id}>
-                  <td style={{ whiteSpace: "nowrap" }}>{fmtDateTime(c.created_at, locale)}</td>
-                  <td>{c.student ?? "—"}</td>
-                  <td>
-                    {c.subject ?? "—"}
-                    {c.submission_id && (
-                      <div>
-                        <Link href={`/admin/review/${c.submission_id}`}>#{c.submission_id}</Link>
-                      </div>
-                    )}
-                  </td>
-                  <td>
-                    <code>{c.model ?? c.provider}</code>
-                  </td>
-                  <td>{c.input_tokens === null ? "—" : `${c.input_tokens} / ${c.output_tokens}`}</td>
-                  <td>{c.status === "reserved" ? `${usd(c.reserved_cost, 4)}*` : c.cost === null ? "—" : usd(c.cost, 4)}</td>
-                  <td>{c.latency_ms === null ? "—" : `${(c.latency_ms / 1000).toFixed(1)}s`}</td>
-                  <td>
-                    <StatusBadge t={t} status={c.outcome ? `out_${c.outcome}` : c.status} />
-                    {c.error && <div className="muted" style={{ fontSize: "0.8rem", overflowWrap: "anywhere" }}>{c.error}</div>}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      <p className="muted">{t("aib.reserved_note")}</p>
 
       <section className="card" style={{ marginTop: "1rem" }}>
         <h2>{t("aib.protect")}</h2>
