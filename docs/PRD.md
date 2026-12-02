@@ -27,7 +27,7 @@ Source: `assets/requirements/Smart_Learning_AI_PRD.pdf`. P0 = foundation/MVP, P1
 | GRD-02 | P0 | Async grading, extracted answers, per-step evidence, rubric scores, alternate methods | Job status visible; retry idempotent; score within bounds; uncertain → parent review | Implemented with manual/mock modes (In Review) |
 | GRD-03 | P0 | Parent review, override and regrade | Preserve original, revision, reviewer, reason, timestamps; only accepted updates mastery | Implemented (In Review) |
 | FB-01 | P1 | Age-appropriate explanations, SVG diagrams, practice recommendations | Exact misconception and topic; safe rendered illustrations; no raw AI HTML | Planned (text fields only now) |
-| ENG-01 | P1 | Vocabulary flashcards, grammar, reading, writing | Save attempts/mistakes; writing feedback explains grammar/spelling | Planned |
+| ENG-01 | P1 | Vocabulary flashcards, grammar, reading, writing | Save attempts/mistakes; writing feedback explains grammar/spelling | Planned — design approved for review 2026-12-02 (T-025): Claude answer card with IPA, two ways of saying, tip, mini quiz, word book; parent settings + history |
 | ENG-02 | P1 | Listening, speaking recording, pronunciation feedback | Playback, mic permission, transcript correction; transcription ≠ validated assessment | Planned |
 | TUT-01 | P1 | AI tutor text/image, optional voice | Hint-first, age-appropriate, no direct answer by default; safety filters; parent escalation | Planned |
 | LRN-01 | P1 | Mastery map, mistake notebook, adaptive practice, spaced review | Topic score + evidence count visible; repeat errors create review tasks; accepted regrade replaces evidence | Partial: topic mastery + evidence count + regrade replacement done; rest planned |

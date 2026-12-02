@@ -38,7 +38,8 @@ Next.js + PostgreSQL (ADR-0001) · AI results always **parent-reviewed** before 
 2. **Owner (optional e-mail):** Gmail App password → `SMTP_*` lines in `.env` (template in Settings / `.env.example`) → restart → "Gửi email thử".
 3. **Agent, after the first 3–5 real gradings:** compare AI vs parent scores (T-013), read real cost per submission in Ngân sách AI → Nhật ký, tune model/effort if needed; check the AI handles photos without typed question.
 4. **Before any deployment (owner deferred 2026-12-02):** follow `docs/DEPLOYMENT.md` → *Pre-production checklist* — T-022 security fixes A1–A6 (A1 login-throttle bypass is High once public), then T-017 hosting/HTTPS/backup (D-03).
-5. **Agent backlog:** T-012 (E2E tool, proposed Playwright; a11y/viewport checks), T-014 (curriculum topics — owner), T-015 P1 (FB-01, ENG-01/02, TUT-01, LRN-01 rest), T-017 (hosting/HTTPS/backup — owner).
+5. **English learning (T-025) — start ONLY when the owner says "implement phần tiếng Anh":** design canvas https://claude.ai/artifact/VaGfdAHDZmxAyijjP3Nzoi (student desktop + phone, parent settings/history); scope, safety and cost in the tracker row T-025 (Haiku 5.5, ~USD 0.0005/question, 60 questions/day).
+6. **Agent backlog:** T-012 (E2E tool, proposed Playwright; a11y/viewport checks), T-014 (curriculum topics — owner), T-015 P1 (FB-01, ENG-01/02, TUT-01, LRN-01 rest), T-017 (hosting/HTTPS/backup — owner).
 
 ## How to resume (verified commands)
 ```

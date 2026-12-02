@@ -27,3 +27,4 @@
 | T-016 | MOT-01 achievements | Not Started | 0% | AI agent |  | On Track |  | Plan after P1 |
 | T-017 | Hosting, HTTPS and backup decision | Not Started | 0% | Parent |  | On Track |  | Owner decides D-03 (proposal: VN/SG VPS 2 vCPU/2 GB, Caddy HTTPS, systemd, nightly encrypted backup); checklist B-E in docs/DEPLOYMENT.md; depends on T-022 |
 | T-022 | Pre-deploy security hardening (review 2026-12-02) | Not Started | 0% | AI agent |  | On Track |  | Start when owner decides to deploy (or earlier on request) |
+| T-025 | English learning with Claude (student asks, card answers) — implement from approved design | Not Started | 0% | AI agent |  | On Track |  | Wait for owner: 'implement phần tiếng Anh'; then re-open the design link, confirm any design changes, write a short TDD note, build |
