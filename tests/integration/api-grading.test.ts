@@ -167,6 +167,20 @@ describe.skipIf(!hasDb)("API grading pipeline (mock Anthropic)", () => {
     await db.exec("UPDATE settings SET value='parent_first' WHERE key='ai_result_visibility'");
   });
 
+  it("ADM-02: a submission whose page files were deleted goes to the parent without any API call", async () => {
+    if (created.queuedBefore > 0) return;
+    requests = [];
+    reply = () => okMessage(8);
+    const sid = await makeSubmission("3/4");
+    await db.exec("UPDATE submission_pages SET storage_key=NULL, deleted_at=now() WHERE submission_id=$1", [sid]);
+    await grading.processOne();
+    expect(requests.length).toBe(0);
+    expect((await db.one<{ error: string }>("SELECT error FROM grading_jobs WHERE submission_id=$1", [sid]))!.error).toBe("files_deleted");
+    expect((await db.one<{ status: string }>("SELECT status FROM submissions WHERE id=$1", [sid]))!.status).toBe("awaiting_review");
+    // the DB refuses a page that is neither stored nor marked deleted
+    await expect(db.exec("UPDATE submission_pages SET deleted_at=NULL WHERE submission_id=$1", [sid])).rejects.toThrow();
+  });
+
   it("monthly budget exhausted -> stopped before any call", async () => {
     if (created.queuedBefore > 0) return;
     await db.exec("UPDATE ai_providers SET per_student_daily_calls=0, monthly_cost_limit=0.01 WHERE id=$1", [providerId]);

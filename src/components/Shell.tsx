@@ -36,6 +36,7 @@ export const ADMIN_NAV: { href: string; key: MsgKey }[] = [
   { href: "/admin/plans", key: "nav.plans" },
   { href: "/admin/reports", key: "nav.reports" },
   { href: "/admin/ai-usage", key: "nav.ai_usage" },
+  { href: "/admin/media", key: "nav.media" },
   { href: "/admin/settings", key: "nav.settings" },
   { href: "/admin/audit", key: "nav.audit" },
 ];

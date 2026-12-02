@@ -38,7 +38,7 @@ export default async function StudentGradingPage({ searchParams }: { searchParam
         [selectedId, u.studentId],
       )
     : undefined;
-  const pages = sub ? await all<{ id: number; page_no: number; mime: string }>("SELECT id, page_no, mime FROM submission_pages WHERE submission_id=$1 ORDER BY page_no", [sub.id]) : [];
+  const pages = sub ? await all<{ id: number; page_no: number; mime: string }>("SELECT id, page_no, mime FROM submission_pages WHERE submission_id=$1 AND deleted_at IS NULL ORDER BY page_no", [sub.id]) : [];
   // Student sees: their latest self-check (pending) and the parent-accepted result. Other drafts stay with the parent.
   const selfCheck = sub ? await one<ResultRow>("SELECT * FROM grading_results WHERE submission_id=$1 AND source='self_check' AND status IN ('pending_review','accepted') ORDER BY revision DESC LIMIT 1", [sub.id]) : undefined;
   const accepted = sub ? await one<ResultRow>("SELECT * FROM grading_results WHERE submission_id=$1 AND status='accepted'", [sub.id]) : undefined;

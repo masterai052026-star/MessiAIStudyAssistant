@@ -4,6 +4,11 @@ All notable changes are recorded here (Keep a Changelog format, semantic version
 
 ## [Unreleased]
 ### Added
+- **Media management** (Admin → Quản lý ảnh, ADM-02): every uploaded photo/PDF with name, size, upload date, subject and submission; filters and sort; stats (stored, freed, free disk); delete one or many files with confirmation to free disk space — the submission, scores, feedback and progress are kept. Migration 0004.
+### Changed
+- AI Budget: the Anthropic Claude card is now one wide card (usage · key · model in one row, all limits in one row, switches + Save) instead of a tall column.
+### Added (cont.)
+- **AI Budget donut charts** (Admin → Ngân sách AI → "Đã dùng bao nhiêu trong tháng"): money used vs remaining of the monthly budget, and tokens used (input/output) vs remaining — the monthly token limit if set, otherwise remaining money converted at the measured price per token. Existing stats, daily chart and tables unchanged (AI-01; owner request 2026-12-02).
 - **AI Budget & Usage Management** (Admin → Ngân sách AI): providers, selectable Claude model with prices, monthly/daily USD limits, per-student daily calls, max pages/tokens, effort, free API-key check, per-call log, breakdown by model/student/subject, 30-day chart, month-end forecast (AI-03, ADR-0005). Migration 0003.
 - **Automatic grading via Claude API** (default Sonnet 5.5): budget reserved before each call, measured cost settled after, structured validated output, AI result pending parent review; refusals/errors handed to the parent (GRD-05).
 - **Parent e-mail notification** when a submission is ready for review; parent e-mail + SMTP settings, test e-mail (NOTIFY-01).

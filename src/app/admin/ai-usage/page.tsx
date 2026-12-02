@@ -8,6 +8,8 @@ import { CLAUDE_MODELS, forecastMonthEnd } from "@/lib/llm-catalog";
 import { monthSummary, dailySpend, breakdown, recentCalls, type Breakdown } from "@/lib/ai-reports";
 import { apiKeyConfigured } from "@/lib/llm-grader";
 import { Flash, StatusBadge, Stat, Empty, fmtDateTime } from "@/components/ui";
+import { DonutChart } from "@/components/DonutChart";
+import { costSplit, tokenSplit, compactTokens, pctLabel } from "@/lib/budget-chart";
 import { updateProviderAction, checkProviderKeyAction } from "@/app/actions/admin";
 import type { T } from "@/i18n/server";
 
@@ -33,6 +35,8 @@ export default async function AiBudgetPage({ searchParams }: { searchParams: Pro
   const pct = sum.limit > 0 ? Math.round((sum.spent / sum.limit) * 100) : null;
   const avg = sum.ok_calls > 0 ? sum.spent / sum.ok_calls : null;
   const maxDay = Math.max(0.0001, ...days.map((d) => d.cost));
+  const money = costSplit(sum.spent, sum.limit);
+  const tok = tokenSplit(sum.input_tokens, sum.output_tokens, sum.spent, sum.limit, sum.token_limit);
 
   return (
     <>
@@ -55,6 +59,48 @@ export default async function AiBudgetPage({ searchParams }: { searchParams: Pro
       </div>
 
       <section className="card">
+        <h2>{t("aib.chart_title")}</h2>
+        <div className="donut-row">
+          <div>
+            <h3>{t("aib.chart_money")}</h3>
+            {money.pct === null ? (
+              <p className="muted">{t("aib.no_limit")}</p>
+            ) : (
+              <DonutChart
+                ariaLabel={t("aib.chart_money_aria", { used: usd(money.used, 4), limit: usd(sum.limit), pct: pctLabel(money.pct) })}
+                center={pctLabel(money.pct)}
+                centerSub={t("aib.chart_of_budget")}
+                slices={[
+                  { label: t("aib.chart_used"), value: money.used, display: usd(money.used, 4), kind: "series1" },
+                  { label: t("aib.chart_left"), value: money.remaining, display: usd(money.remaining), kind: "track" },
+                ]}
+              />
+            )}
+            {money.over && <p className="flash flash-error">{t("aib.chart_over")}</p>}
+            {money.pct !== null && <p className="muted small">{t("aib.chart_money_note", { limit: usd(sum.limit) })}</p>}
+          </div>
+          <div>
+            <h3>{t("aib.chart_tokens")}</h3>
+            <DonutChart
+              ariaLabel={t("aib.chart_tokens_aria", { input: compactTokens(tok.input), output: compactTokens(tok.output), left: tok.remaining === null ? "—" : compactTokens(tok.remaining) })}
+              center={tok.pct === null ? compactTokens(tok.input + tok.output) : pctLabel(tok.pct)}
+              centerSub={tok.pct === null ? t("aib.chart_tokens_unit") : t("aib.chart_of_budget")}
+              slices={[
+                { label: t("aib.chart_input"), value: tok.input, display: `${compactTokens(tok.input)} ${t("aib.chart_tokens_unit")}`, kind: "series1" },
+                { label: t("aib.chart_output"), value: tok.output, display: `${compactTokens(tok.output)} ${t("aib.chart_tokens_unit")}`, kind: "series2" },
+                ...(tok.remaining === null
+                  ? []
+                  : [{ label: tok.estimated ? t("aib.chart_left_est") : t("aib.chart_left"), value: tok.remaining, display: `${tok.estimated ? "≈ " : ""}${compactTokens(tok.remaining)} ${t("aib.chart_tokens_unit")}`, kind: "track" as const }]),
+              ]}
+            />
+            <p className="muted small">
+              {tok.remaining === null ? t("aib.chart_tokens_none") : tok.estimated ? t("aib.chart_tokens_est_note") : t("aib.chart_tokens_limit_note")}
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section className="card">
         <h2>{t("aib.daily")}</h2>
         <div className="spark" role="img" aria-label={t("aib.daily_aria")}>
           {days.map((d) => (
@@ -69,8 +115,17 @@ export default async function AiBudgetPage({ searchParams }: { searchParams: Pro
       </section>
 
       <h2>{t("aib.providers")}</h2>
-      <div className="grid">
-        {providers.map((p) => (p.api_type === "anthropic" ? <ApiProviderCard key={p.id} t={t} p={p} /> : <BasicProviderCard key={p.id} t={t} p={p} />))}
+      {providers
+        .filter((p) => p.api_type === "anthropic")
+        .map((p) => (
+          <ApiProviderCard key={p.id} t={t} p={p} />
+        ))}
+      <div className="grid" style={{ marginTop: "var(--space)" }}>
+        {providers
+          .filter((p) => p.api_type !== "anthropic")
+          .map((p) => (
+            <BasicProviderCard key={p.id} t={t} p={p} />
+          ))}
       </div>
 
       <h2>{t("aib.breakdown")}</h2>
@@ -145,36 +200,40 @@ export default async function AiBudgetPage({ searchParams }: { searchParams: Pro
 function ApiProviderCard({ t, p }: { t: T; p: ProviderUsage }) {
   const keyOk = apiKeyConfigured(p);
   return (
-    <section className="card">
+    <section className="card provider-wide">
       <div className="spread">
         <h3 style={{ margin: 0 }}>
           {p.name} {p.paid && <span className="badge badge-warn80">{t("ai.paid")}</span>}
         </h3>
         <StatusBadge t={t} status={p.level} />
       </div>
-      <p className="muted">
-        {t("aib.used", { used: usd(p.used_cost, 4), limit: usd(Number(p.monthly_cost_limit)) })}
-        {p.ratio !== null && ` · ${Math.round(p.ratio * 100)}%`}
-      </p>
-      {p.ratio !== null && (
-        <div className="meter" aria-hidden="true">
-          <span style={{ width: `${Math.min(100, p.ratio * 100)}%` }} />
+      <div className="provider-top">
+        <div>
+          <p className="muted" style={{ margin: "0 0 0.4rem" }}>
+            {t("aib.used", { used: usd(p.used_cost, 4), limit: usd(Number(p.monthly_cost_limit)) })}
+            {p.ratio !== null && ` · ${Math.round(p.ratio * 100)}%`}
+          </p>
+          {p.ratio !== null && (
+            <div className="meter" aria-hidden="true">
+              <span style={{ width: `${Math.min(100, p.ratio * 100)}%` }} />
+            </div>
+          )}
         </div>
-      )}
-      <p className="muted" style={{ marginTop: "0.5rem" }}>
-        {t("ai.secret_ref")}: <code>{p.secret_env_var}</code> — {keyOk ? <strong style={{ color: "var(--ok)" }}>{t("ai.secret_set")}</strong> : <strong style={{ color: "var(--danger)" }}>{t("ai.secret_missing")}</strong>}
-      </p>
-      <form action={checkProviderKeyAction}>
-        <input type="hidden" name="provider_id" value={p.id} />
-        <button className="btn btn-ghost btn-small" type="submit" disabled={!keyOk}>
-          {t("aib.check_key")}
-        </button>
-      </form>
-      <form action={updateProviderAction} className="stack" style={{ marginTop: "0.75rem", maxWidth: "none" }}>
-        <input type="hidden" name="provider_id" value={p.id} />
-        <label>
+        <div className="provider-key">
+          <p className="muted" style={{ margin: 0 }}>
+            {t("ai.secret_ref")}: <code>{p.secret_env_var}</code> — {keyOk ? <strong style={{ color: "var(--ok)" }}>{t("ai.secret_set")}</strong> : <strong style={{ color: "var(--danger)" }}>{t("ai.secret_missing")}</strong>}
+          </p>
+          <form action={checkProviderKeyAction}>
+            <input type="hidden" name="provider_id" value={p.id} />
+            <button className="btn btn-ghost btn-small" type="submit" disabled={!keyOk}>
+              {t("aib.check_key")}
+            </button>
+          </form>
+        </div>
+        {/* The model select sits in the top row but belongs to the settings form below (form attribute). */}
+        <label className="provider-model">
           {t("aib.model")}
-          <select name="model" defaultValue={p.model}>
+          <select name="model" defaultValue={p.model} form={`provider-form-${p.id}`}>
             {CLAUDE_MODELS.map((m) => (
               <option key={m.id} value={m.id}>
                 {m.label} — ${m.inputPerMTok} / ${m.outputPerMTok} {t("aib.per_mtok")}
@@ -183,7 +242,10 @@ function ApiProviderCard({ t, p }: { t: T; p: ProviderUsage }) {
           </select>
           <span className="hint">{t("aib.model_hint", { cin: Number(p.input_price_per_mtok), cout: Number(p.output_price_per_mtok) })}</span>
         </label>
-        <div className="grid" style={{ gap: "0.6rem" }}>
+      </div>
+      <form id={`provider-form-${p.id}`} action={updateProviderAction} className="provider-form">
+        <input type="hidden" name="provider_id" value={p.id} />
+        <div className="provider-fields">
           <label>
             {t("aib.monthly_limit")}
             <input name="monthly_cost_limit" type="number" min={0} max={1000} step="0.01" defaultValue={Number(p.monthly_cost_limit)} />
@@ -217,30 +279,34 @@ function ApiProviderCard({ t, p }: { t: T; p: ProviderUsage }) {
             <input name="monthly_token_limit" type="number" min={0} defaultValue={p.monthly_token_limit} />
           </label>
         </div>
-        <label className="check">
-          <input type="checkbox" name="enabled" defaultChecked={p.enabled} />
-          <span>{t("ai.enabled")}</span>
-        </label>
-        <label className="check">
-          <input type="checkbox" name="child_data_approved" defaultChecked={p.child_data_approved} />
-          <span>{t("ai.child_approved")}</span>
-        </label>
-        {(!p.enabled || !p.child_data_approved) && (
-          <label className="check">
-            <input type="checkbox" name="confirm" />
-            <span>{t("aib.confirm")}</span>
-          </label>
-        )}
-        {p.terms_url && (
-          <p className="muted" style={{ fontSize: "0.85rem" }}>
-            <a href={p.terms_url} target="_blank" rel="noopener noreferrer">
-              {t("aib.terms")}
-            </a>
-          </p>
-        )}
-        <button className="btn" type="submit">
-          {t("common.save")}
-        </button>
+        <div className="provider-actions">
+          <div className="provider-checks">
+            <label className="check">
+              <input type="checkbox" name="enabled" defaultChecked={p.enabled} />
+              <span>{t("ai.enabled")}</span>
+            </label>
+            <label className="check">
+              <input type="checkbox" name="child_data_approved" defaultChecked={p.child_data_approved} />
+              <span>{t("ai.child_approved")}</span>
+            </label>
+            {(!p.enabled || !p.child_data_approved) && (
+              <label className="check">
+                <input type="checkbox" name="confirm" />
+                <span>{t("aib.confirm")}</span>
+              </label>
+            )}
+          </div>
+          <div className="row" style={{ alignItems: "center", gap: "1rem" }}>
+            {p.terms_url && (
+              <a href={p.terms_url} target="_blank" rel="noopener noreferrer" className="small">
+                {t("aib.terms")}
+              </a>
+            )}
+            <button className="btn" type="submit">
+              {t("common.save")}
+            </button>
+          </div>
+        </div>
       </form>
     </section>
   );

@@ -20,7 +20,7 @@ PostgreSQL 19 (local Windows service `postgresql-x64-19`, port 5432). Database `
 | curriculum_versions, topics, resources | Versioned topic tree per subject | ≤1 `active` version per subject (partial unique index); resource URL http(s) |
 | rubrics | Criteria JSONB, max_score > 0 | |
 | assignments, goals | Tasks, due dates, minutes; daily/weekly goals | minutes 0–1440 |
-| submissions, submission_pages | Homework + private file references | status CHECK; mime CHECK; unique(page_no) |
+| submissions, submission_pages | Homework + private file references | status CHECK; mime CHECK; unique(page_no); page file either stored (`storage_key`) or deleted (`deleted_at`, `deleted_by`) — CHECK |
 | grading_jobs | Async jobs | unique idempotency_key |
 | grading_results | Revisioned results with reviewer/reason/timestamps | unique(submission, revision); ≤1 accepted; 0 ≤ score ≤ max_score |
 | mastery_evidence | One row per submission from its accepted result | unique submission_id |
@@ -29,6 +29,8 @@ PostgreSQL 19 (local Windows service `postgresql-x64-19`, port 5432). Database `
 | audit_log | Append-only events | index created_at |
 
 Migration 0002 (non-destructive): `grading_results.source` also allows `self_check`; setting `student_gemini_enabled=false`. Settings keys `gemini_skill_name[:SUBJECT]`, `gemini_skill_trigger`.
+
+Migration 0004 (non-destructive, ADM-02): `submission_pages.storage_key` nullable + `created_at`, `deleted_at`, `deleted_by`; CHECK file-or-deleted; partial index on live pages. Deleting a media file keeps the page row, the submission, results and evidence.
 
 Migration 0003 (non-destructive, ADR-0005): `ai_providers` + api_type, prices per MTok, daily_cost_limit, per_student_daily_calls, max_pages_per_call, max_output_tokens, effort, terms_url, notes; `ai_usage` + model, student/subject/submission, latency_ms, outcome, error, request_id; `grading_results.source` + `ai`; seeds disabled provider "Anthropic Claude" (claude-sonnet-5-5, USD 4/month); settings `parent_email`, `notify_on_submit`.
 

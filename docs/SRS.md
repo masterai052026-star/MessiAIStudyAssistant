@@ -26,6 +26,7 @@
 | FR-AI-1 | AI-01 | Modes manual/mock/local/api; provider must be enabled + child_data_approved; local/api integration returns `provider_integration_not_implemented` | `lib/ai.ts` | `quota.test.ts` (partial) |
 | FR-AI-2 | AI-02 | Reserve (row lock) before call, settle/release after; thresholds per `lib/quota.ts`; paid w/o budget = stopped | `lib/quota.ts`, `lib/ai.ts` | `quota.test.ts` |
 | FR-ADM-1 | ADM-01 | Audit log of auth, curriculum, assignment, grading, settings, export, delete events; secrets stored only as env-var names | `lib/audit.ts` | E2E TBD |
+| FR-ADM-3 | ADM-02 | `/admin/media`: stats (stored files, size, freed, free disk), GET filters (subject, type, older than 30/90/180/365 days, sort, live/deleted), 60 per page; `deleteMediaAction` (ids or single, ≤500, linked students only, skips queued/grading inside the transaction, marks rows deleted then unlinks files, audit `media.delete`) | `app/admin/media`, `lib/media.ts`, `actions/admin.ts` | unit `media.test.ts`; integration `files_deleted`; browser 22/22 |
 | FR-ADM-2 | ADM-01 | Export JSON per student; delete requires typing username; cascades DB rows then deletes files | `api/students/[id]/export`, `deleteStudentAction` | E2E TBD |
 
 ## Non-functional requirements

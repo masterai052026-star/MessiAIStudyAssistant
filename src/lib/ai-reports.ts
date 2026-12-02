@@ -4,7 +4,7 @@ import { all, one } from "./db";
 const SPEND = "CASE WHEN u.status='settled' THEN COALESCE(u.cost,0) WHEN u.status='reserved' THEN u.reserved_cost ELSE 0 END";
 const MONTH = "u.created_at >= date_trunc('month', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'";
 
-export interface MonthSummary { spent: number; today: number; calls: number; ok_calls: number; failed_calls: number; input_tokens: number; output_tokens: number; limit: number }
+export interface MonthSummary { spent: number; today: number; calls: number; ok_calls: number; failed_calls: number; input_tokens: number; output_tokens: number; limit: number; token_limit: number }
 
 export async function monthSummary(): Promise<MonthSummary> {
   return (await one<MonthSummary>(
@@ -16,7 +16,8 @@ export async function monthSummary(): Promise<MonthSummary> {
        (SELECT COUNT(*) FROM ai_usage u WHERE ${MONTH} AND u.outcome IN ('error','refusal','invalid_output'))::int AS failed_calls,
        COALESCE((SELECT SUM(u.input_tokens) FROM ai_usage u WHERE ${MONTH}),0)::int AS input_tokens,
        COALESCE((SELECT SUM(u.output_tokens) FROM ai_usage u WHERE ${MONTH}),0)::int AS output_tokens,
-       COALESCE((SELECT SUM(monthly_cost_limit) FROM ai_providers WHERE paid),0)::float AS limit`,
+       COALESCE((SELECT SUM(monthly_cost_limit) FROM ai_providers WHERE paid),0)::float AS limit,
+       COALESCE((SELECT SUM(monthly_token_limit) FROM ai_providers WHERE paid),0)::float AS token_limit`,
   ))!;
 }
 

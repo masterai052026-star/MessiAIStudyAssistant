@@ -11,12 +11,13 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
   if (!u) return new Response("unauthenticated", { status: 401 });
   const pageId = Number((await ctx.params).id);
   if (!Number.isInteger(pageId)) return new Response("not found", { status: 404 });
-  const p = await one<{ storage_key: string; mime: string; student_id: number }>(
+  const p = await one<{ storage_key: string | null; mime: string; student_id: number }>(
     "SELECT p.storage_key, p.mime, s.student_id FROM submission_pages p JOIN submissions s ON s.id=p.submission_id WHERE p.id=$1",
     [pageId],
   );
   // Same 404 for "missing" and "not yours" to avoid leaking existence.
   if (!p || !canAccessStudent(u, p.student_id)) return new Response("not found", { status: 404 });
+  if (!p.storage_key) return new Response("deleted", { status: 410, headers: { "Cache-Control": "no-store" } });
   let body: Buffer;
   try {
     body = readFile(p.storage_key);

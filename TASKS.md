@@ -15,12 +15,14 @@
 | T-010 | AI-01/AI-02 provider gating + budget | In Review | 85% | AI agent |  | On Track |  | Concurrency test for reservations (T-012) |
 | T-011 | ADM-01 audit, provider config, export/deletion | In Review | 85% | AI agent |  | On Track |  | E2E delete/export test with synthetic student (T-012) |
 | T-018 | GRD-04 student Chấm bài self-check with family Gemini skill | In Review | 90% | AI agent |  | On Track |  | Disabled on owner request 2026-12-02 (Claude only); re-enable later via Settings → optional Gemini section |
-| T-019 | AI-03/GRD-05 Claude API grading + AI Budget & Usage Management | In Review | 85% | AI agent |  | On Track |  | Owner: Anthropic workspace + spend limit + key in .env; enable provider + mode API; grade 3-5 real submissions and compare with own grading |
+| T-019 | AI-03/GRD-05 Claude API grading + AI Budget & Usage Management | In Review | 85% | AI agent |  | On Track |  | Owner reviews #108 and 2-4 more real AI gradings; then agent compares AI vs parent scores (T-013) and reviews cost per submission |
 | T-020 | NOTIFY-01 parent e-mail + REP-01 learning progress | In Review | 85% | AI agent |  | On Track |  | Owner: Gmail App password in .env, send test e-mail |
-| T-021 | GRD-06 AI result visibility A/B/C + upload without question + client downscale | In Review | 90% | AI agent |  | On Track |  | Owner picks A/B/C, switches mode to API and regrades #79/#73 |
+| T-021 | GRD-06 AI result visibility A/B/C + upload without question + client downscale | In Review | 90% | AI agent |  | On Track |  | Owner reviews #108; optionally regrade #79/#73/#7 |
+| T-023 | AI Budget charts + wide provider card + Media management (ADM-02) | In Review | 90% | AI agent |  | On Track |  | Owner restarts npm run dev, reviews Quản lý ảnh and Ngân sách AI |
 | T-012 | Integration, E2E, accessibility, security, performance tests | Not Started | 0% | AI agent |  | On Track |  | Choose E2E tool (proposed Playwright) with owner |
 | T-013 | Grading benchmark fixtures (parent-reviewed) | Not Started | 0% | Parent + AI agent |  | On Track |  | Owner decides fixture source |
 | T-014 | Confirm curriculum/book series and English baseline | Not Started | 0% | Parent |  | On Track |  | Owner confirms book series |
 | T-015 | P1 scope: FB-01, ENG-01/02, TUT-01, LRN-01 (rest), REP-01 | Not Started | 0% | AI agent |  | On Track | Needs owner decision D-04 (approved AI provider or local model) | Plan after M1 |
 | T-016 | MOT-01 achievements | Not Started | 0% | AI agent |  | On Track |  | Plan after P1 |
-| T-017 | Hosting, HTTPS and backup decision | Not Started | 0% | Parent |  | On Track |  | Owner chooses hosting option |
+| T-017 | Hosting, HTTPS and backup decision | Not Started | 0% | Parent |  | On Track |  | Owner decides D-03 (proposal: VN/SG VPS 2 vCPU/2 GB, Caddy HTTPS, systemd, nightly encrypted backup); checklist B-E in docs/DEPLOYMENT.md; depends on T-022 |
+| T-022 | Pre-deploy security hardening (review 2026-12-02) | Not Started | 0% | AI agent |  | On Track |  | Start when owner decides to deploy (or earlier on request) |

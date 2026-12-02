@@ -27,7 +27,7 @@ export default async function ReviewDetail({ params, searchParams }: { params: P
     [Number.isInteger(id) ? id : -1],
   );
   if (!s || !u.linkedStudentIds.includes(s.student_id)) notFound();
-  const pages = await all<{ id: number; page_no: number; mime: string; size_bytes: number }>("SELECT id, page_no, mime, size_bytes FROM submission_pages WHERE submission_id=$1 ORDER BY page_no", [s.id]);
+  const pages = await all<{ id: number; page_no: number; mime: string; size_bytes: number; deleted: boolean }>("SELECT id, page_no, mime, size_bytes, deleted_at IS NOT NULL AS deleted FROM submission_pages WHERE submission_id=$1 ORDER BY page_no", [s.id]);
   const results = await resultsFor(s.id);
   const jobs = await all<{ id: number; status: string; mode: string; attempts: number; error: string | null; created_at: Date }>(
     "SELECT id, status, mode, attempts, error, created_at FROM grading_jobs WHERE submission_id=$1 ORDER BY id DESC",
@@ -85,7 +85,9 @@ export default async function ReviewDetail({ params, searchParams }: { params: P
           <h2 style={{ marginTop: 0 }}>{t("submission.pages")}</h2>
           {pages.map((p) => (
             <figure key={p.id} style={{ margin: "0 0 1rem" }}>
-              {p.mime === "application/pdf" ? (
+              {p.deleted ? (
+                <div className="media-deleted">{t("media.file_deleted")}</div>
+              ) : p.mime === "application/pdf" ? (
                 <a className="btn btn-secondary" href={`/api/files/${p.id}`} target="_blank" rel="noopener">
                   PDF — {t("scan.page")} {p.page_no}
                 </a>

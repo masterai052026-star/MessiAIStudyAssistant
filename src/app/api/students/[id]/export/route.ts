@@ -23,7 +23,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
     goals: await all("SELECT * FROM goals WHERE student_id=$1 ORDER BY id", [sid]),
     submissions: await all("SELECT * FROM submissions WHERE student_id=$1 ORDER BY id", [sid]),
     submission_pages: await all(
-      "SELECT p.id, p.submission_id, p.page_no, p.mime, p.size_bytes FROM submission_pages p JOIN submissions s ON s.id=p.submission_id WHERE s.student_id=$1 ORDER BY p.id",
+      "SELECT p.id, p.submission_id, p.page_no, p.mime, p.size_bytes, p.created_at, p.deleted_at FROM submission_pages p JOIN submissions s ON s.id=p.submission_id WHERE s.student_id=$1 ORDER BY p.id",
       [sid],
     ),
     grading_results: await all("SELECT r.* FROM grading_results r JOIN submissions s ON s.id=r.submission_id WHERE s.student_id=$1 ORDER BY r.id", [sid]),

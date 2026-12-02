@@ -210,7 +210,11 @@ async function runApiJob(job: { id: number; submission_id: number; mode: AiMode;
     }
     const p = provider!;
     const pages = await all<{ storage_key: string; mime: GradeInput["pages"][number]["mime"] }>(
-      "SELECT storage_key, mime FROM submission_pages WHERE submission_id=$1 ORDER BY page_no", [sub.id], c);
+      "SELECT storage_key, mime FROM submission_pages WHERE submission_id=$1 AND storage_key IS NOT NULL ORDER BY page_no", [sub.id], c);
+    if (pages.length === 0) {
+      await toParent(c, job.id, sub.id, "files_deleted");
+      return { kind: "stop" };
+    }
     if (pages.length > p.max_pages_per_call) {
       await toParent(c, job.id, sub.id, "too_many_pages_for_ai");
       return { kind: "stop" };

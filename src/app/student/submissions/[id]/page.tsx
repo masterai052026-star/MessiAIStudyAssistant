@@ -21,7 +21,7 @@ export default async function StudentSubmission({ params }: { params: Promise<{ 
     [Number.isInteger(id) ? id : -1, u.studentId],
   );
   if (!s) notFound();
-  const pages = await all<{ id: number; page_no: number; mime: string }>("SELECT id, page_no, mime FROM submission_pages WHERE submission_id=$1 ORDER BY page_no", [s.id]);
+  const pages = await all<{ id: number; page_no: number; mime: string; deleted: boolean }>("SELECT id, page_no, mime, deleted_at IS NOT NULL AS deleted FROM submission_pages WHERE submission_id=$1 ORDER BY page_no", [s.id]);
   // Students see the ACCEPTED result; in mode A (show_pending) also the latest AI draft, clearly labelled.
   const accepted = await one<ResultRow>("SELECT * FROM grading_results WHERE submission_id=$1 AND status='accepted'", [s.id]);
   const aiDraft =
@@ -85,8 +85,8 @@ export default async function StudentSubmission({ params }: { params: Promise<{ 
         <h2>{t("submission.pages")}</h2>
         <div className="pages">
           {pages.map((p) => (
-            <a key={p.id} href={`/api/files/${p.id}`} target="_blank" rel="noopener" className="page-tile">
-              {p.mime === "application/pdf" ? <div className="pdf">PDF</div> : <img src={`/api/files/${p.id}`} alt={`${t("scan.page")} ${p.page_no}`} />}
+            <a key={p.id} href={p.deleted ? undefined : `/api/files/${p.id}`} target="_blank" rel="noopener" className="page-tile">
+              {p.deleted ? <div className="pdf media-deleted-tile">{t("media.file_deleted")}</div> : p.mime === "application/pdf" ? <div className="pdf">PDF</div> : <img src={`/api/files/${p.id}`} alt={`${t("scan.page")} ${p.page_no}`} />}
               <span>
                 {t("scan.page")} {p.page_no}
               </span>

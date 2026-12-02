@@ -293,3 +293,54 @@ details.card > summary { list-style: revert; }
 
 /* Settings radios with description on a second line */
 fieldset .check span .muted { font-size: 0.9rem; }
+
+/* AI Budget donut charts (dataviz-validated on #0c1424: blue #338ced, orange #e76624) */
+.donut-row { display: grid; gap: 1.25rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+.donut-row h3 { margin: 0 0 0.5rem; font-size: 1rem; }
+.donut { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; margin: 0; }
+.donut-track { stroke: var(--surface-3); }
+.donut-seg { transition: filter 0.15s; }
+.donut-seg:hover { filter: brightness(1.25); }
+.donut-series1 { stroke: #338ced; background: #338ced; }
+.donut-series2 { stroke: #e76624; background: #e76624; }
+.donut-track.donut-seg, .donut-key.donut-track { stroke: #2a3d63; background: #2a3d63; }
+.donut-center { fill: var(--text); font-size: 20px; font-weight: 700; }
+.donut-center-sub { fill: var(--muted); font-size: 10px; }
+.donut-legend { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; font-size: 0.9rem; }
+.donut-legend li { display: grid; grid-template-columns: 12px 1fr auto; align-items: center; gap: 0.5rem; }
+.donut-key { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.small { font-size: 0.85rem; }
+@media (forced-colors: active) { .donut-key { forced-color-adjust: none; } }
+
+/* AI Budget: wide provider card (fields laid out across the screen instead of one tall column) */
+.provider-wide { margin-bottom: var(--space); }
+.provider-top { display: grid; gap: 0.75rem 1.5rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); align-items: start; margin: 0.75rem 0 1rem; padding-bottom: 1rem; border-bottom: 1px solid var(--border); }
+.provider-key { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; justify-content: space-between; }
+.provider-form { display: grid; gap: 0.9rem; }
+.provider-fields { display: grid; gap: 0.7rem 0.9rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 136px), 1fr)); align-items: end; }
+.provider-fields label { font-size: 0.85rem; }
+.provider-model { min-width: 0; }
+.provider-model select { width: 100%; }
+.provider-actions { display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem; align-items: flex-end; justify-content: space-between; border-top: 1px solid var(--border); padding-top: 0.9rem; }
+.provider-checks { display: flex; flex-wrap: wrap; gap: 0.5rem 1.75rem; flex: 1 1 420px; }
+
+/* Admin → Media management */
+.media-filters { display: grid; gap: 0.7rem 1rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); align-items: end; margin-bottom: 0.75rem; }
+.media-bar { display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem; align-items: center; justify-content: space-between; margin: 0.5rem 0 0.85rem; }
+.media-grid { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.85rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); }
+.media-card { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); overflow: hidden; display: grid; grid-template-rows: auto 1fr; }
+.media-card.is-deleted { opacity: 0.75; }
+.media-thumb { height: 170px; background: #050a14; display: grid; place-items: center; }
+.media-thumb a { display: grid; place-items: center; width: 100%; height: 100%; text-decoration: none; }
+.media-thumb img { width: 100%; height: 170px; object-fit: contain; }
+.media-thumb .pdf { font-weight: 800; color: var(--accent); letter-spacing: 0.1em; }
+.media-deleted-tile, .media-deleted { color: var(--muted); font-size: 0.85rem; text-align: center; padding: 1rem; }
+.media-deleted { border: 1px dashed var(--border-strong); border-radius: var(--radius-sm); }
+.media-meta { padding: 0.65rem 0.75rem 0.75rem; display: grid; gap: 0.45rem; align-content: start; }
+.media-name { align-items: center; min-width: 0; }
+.media-name strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.92rem; }
+.media-meta dl { display: grid; grid-template-columns: auto 1fr; gap: 0.15rem 0.6rem; margin: 0; font-size: 0.85rem; }
+.media-meta dt { color: var(--muted); }
+.media-meta dd { margin: 0; overflow-wrap: anywhere; }
+.media-del { color: #fecaca; border-color: rgba(248, 113, 113, 0.5); }
+.media-del:hover { background: var(--danger-soft); color: #fff; }

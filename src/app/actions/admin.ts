@@ -22,6 +22,7 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const USERNAME_RE = /^[a-zA-Z0-9._-]{3,40}$/;
 import { LINK_COOKIE } from "@/lib/http";
 import { findModel } from "@/lib/llm-catalog";
+import { parseIds, safeMediaBack, BUSY_STATUSES } from "@/lib/media";
 import { checkKey } from "@/lib/llm-grader";
 import { apiReadiness, type Provider } from "@/lib/ai";
 import { VISIBILITY_SETTING, toVisibility } from "@/lib/result-visibility";
@@ -107,7 +108,7 @@ export async function deleteStudentAction(f: FormData) {
   const st = await one<{ user_id: number; username: string }>("SELECT s.user_id, us.username FROM students s JOIN users us ON us.id=s.user_id WHERE s.id=$1", [sid]);
   if (!st) fail("/admin/students", "not_found");
   if (s(f, "confirm") !== st.username) fail("/admin/students", "confirm_mismatch");
-  const keys = (await all<{ storage_key: string }>("SELECT p.storage_key FROM submission_pages p JOIN submissions sb ON sb.id=p.submission_id WHERE sb.student_id=$1", [sid])).map((r) => r.storage_key);
+  const keys = (await all<{ storage_key: string }>("SELECT p.storage_key FROM submission_pages p JOIN submissions sb ON sb.id=p.submission_id WHERE sb.student_id=$1 AND p.storage_key IS NOT NULL", [sid])).map((r) => r.storage_key);
   await tx(async (c) => {
     await exec("DELETE FROM users WHERE id=$1", [st.user_id], c); // cascades: student, submissions, pages, results, evidence, tasks, goals
     await audit(u.userId, "student.delete", "student", sid, { username: st.username, files: keys.length }, c);
@@ -506,4 +507,51 @@ export async function setResultVisibilityAction(f: FormData) {
   await setSetting(VISIBILITY_SETTING, v);
   await audit(u.userId, "settings.ai_result_visibility", "settings", VISIBILITY_SETTING, { from: prev ?? "parent_first", to: v });
   redirect("/admin/settings?ok=saved#visibility");
+}
+
+// ---------------------------------------------------------------- media management (ADM-02)
+
+/**
+ * Delete uploaded page FILES to free disk space. The submission, scores, feedback and learning evidence stay;
+ * the page row is kept and marked deleted. Pages of submissions being graded right now are skipped.
+ */
+export async function deleteMediaAction(f: FormData) {
+  const u = await admin();
+  const back = safeMediaBack(s(f, "back"));
+  const only = s(f, "only");
+  const ids = parseIds(only ? [only] : f.getAll("ids"));
+  if (ids.length === 0) fail(back, "media_none_selected");
+  const rows = await all<{ id: number; storage_key: string; size_bytes: number; student_id: number; status: string; submission_id: number }>(
+    `SELECT p.id, p.storage_key, p.size_bytes, s.student_id, s.status, s.id AS submission_id
+     FROM submission_pages p JOIN submissions s ON s.id=p.submission_id
+     WHERE p.id = ANY($1::int[]) AND p.storage_key IS NOT NULL`,
+    [ids],
+  );
+  for (const r of rows) assertStudentAccess(u, r.student_id);
+  const ok = rows.filter((r) => !BUSY_STATUSES.includes(r.status));
+  if (ok.length === 0) fail(back, rows.length ? "media_busy" : "media_none_selected");
+  const bytes = ok.reduce((a, r) => a + r.size_bytes, 0);
+  await tx(async (c) => {
+    // Re-check the busy state inside the transaction so a regrade queued meanwhile keeps its files.
+    await exec(
+      `UPDATE submission_pages p SET storage_key=NULL, deleted_at=now(), deleted_by=$2
+       FROM submissions s WHERE s.id=p.submission_id AND p.id = ANY($1::int[]) AND p.storage_key IS NOT NULL AND s.status <> ALL($3::text[])`,
+      [ok.map((r) => r.id), u.userId, BUSY_STATUSES],
+      c,
+    );
+    await audit(u.userId, "media.delete", "submission_page", undefined, { pages: ok.map((r) => r.id), submissions: [...new Set(ok.map((r) => r.submission_id))], bytes, skipped_busy: rows.length - ok.length }, c);
+  });
+  // Files are removed only after the rows are committed; a leftover file is harmless (never served again).
+  const still = new Set((await all<{ storage_key: string }>("SELECT storage_key FROM submission_pages WHERE storage_key = ANY($1::text[])", [ok.map((r) => r.storage_key)])).map((r) => r.storage_key));
+  let failed = 0;
+  for (const r of ok) {
+    if (still.has(r.storage_key)) continue;
+    try {
+      deleteFile(r.storage_key);
+    } catch {
+      failed++;
+    }
+  }
+  if (failed) await audit(u.userId, "media.delete_files_failed", "submission_page", undefined, { failed });
+  done(back, rows.length > ok.length ? "media_deleted_some_busy" : "media_deleted");
 }
