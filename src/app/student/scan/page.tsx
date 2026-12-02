@@ -20,6 +20,7 @@ export default async function ScanPage({ searchParams }: { searchParams: Promise
     <>
       <h1>{t("nav.scan")}</h1>
       <p className="muted">{t("scan.intro")}</p>
+      {(await getSetting("ai_mode", "manual")) === "api" && <p className="flash flash-ok">{t("scan.ai_disclosure")}</p>}
       <ScanForm
         L={scanLabels(t)}
         subjects={subjects.map((s) => ({ id: s.id, label: nameOf(s, locale) }))}

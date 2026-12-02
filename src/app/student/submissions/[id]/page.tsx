@@ -1,7 +1,9 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { getT, nameOf } from "@/i18n/server";
-import { one, all } from "@/lib/db";
+import { one, all, getSetting } from "@/lib/db";
+import { SETTING_ENABLED } from "@/lib/gemini";
 import { StatusBadge, BackLink, fmtDateTime, fmtScore } from "@/components/ui";
 import { StatusPoller } from "@/components/StatusPoller";
 import { ResultView } from "@/components/ResultView";
@@ -32,6 +34,13 @@ export default async function StudentSubmission({ params }: { params: Promise<{ 
       </div>
       <p className="muted">{fmtDateTime(s.created_at, locale)}</p>
       <StatusPoller submissionId={s.id} initial={s.status} labels={statusLabels} />
+      {(await getSetting(SETTING_ENABLED, "false")) === "true" && (
+        <p>
+          <Link className="btn btn-secondary btn-small" href={`/student/grading?id=${s.id}`}>
+            {t("selfcheck.with_gemini")} →
+          </Link>
+        </p>
+      )}
       {s.status === "needs_clarification" && (
         <div className="flash flash-warn" role="alert">
           {s.clarification_note === "missing_question" ? t("submission.missing_question") : t("submission.clarify_note", { note: s.clarification_note ?? "" })}

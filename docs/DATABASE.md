@@ -28,6 +28,10 @@ PostgreSQL 19 (local Windows service `postgresql-x64-19`, port 5432). Database `
 | settings | ai_mode, upload limits | |
 | audit_log | Append-only events | index created_at |
 
+Migration 0002 (non-destructive): `grading_results.source` also allows `self_check`; setting `student_gemini_enabled=false`. Settings keys `gemini_skill_name[:SUBJECT]`, `gemini_skill_trigger`.
+
+Migration 0003 (non-destructive, ADR-0005): `ai_providers` + api_type, prices per MTok, daily_cost_limit, per_student_daily_calls, max_pages_per_call, max_output_tokens, effort, terms_url, notes; `ai_usage` + model, student/subject/submission, latency_ms, outcome, error, request_id; `grading_results.source` + `ai`; seeds disabled provider "Anthropic Claude" (claude-sonnet-5-5, USD 4/month); settings `parent_email`, `notify_on_submit`.
+
 Reference data seeded: Grade 5 + six PRD subjects; providers *Manual* and *Mock* (free, enabled); settings. No people, topics or scores are seeded.
 
 ## Retention & deletion

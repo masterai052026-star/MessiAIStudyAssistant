@@ -3,7 +3,21 @@
 All notable changes are recorded here (Keep a Changelog format, semantic versioning).
 
 ## [Unreleased]
+### Added
+- **AI Budget & Usage Management** (Admin → Ngân sách AI): providers, selectable Claude model with prices, monthly/daily USD limits, per-student daily calls, max pages/tokens, effort, free API-key check, per-call log, breakdown by model/student/subject, 30-day chart, month-end forecast (AI-03, ADR-0005). Migration 0003.
+- **Automatic grading via Claude API** (default Sonnet 5.5): budget reserved before each call, measured cost settled after, structured validated output, AI result pending parent review; refusals/errors handed to the parent (GRD-05).
+- **Parent e-mail notification** when a submission is ready for review; parent e-mail + SMTP settings, test e-mail (NOTIFY-01).
+- **Learning progress** per subject over each submission for parent ("Quá trình học tập") and student ("Tiến bộ") (REP-01 partial).
+- AI disclosure to the student on the upload page when AI grading is on.
+- Integration test against a local mock Anthropic server.
+- Student "Chấm bài" self-check with the family's Gemini skill (GRD-04, ADR-0004): open Gemini in a docked window, copy page images and a `/skill` prompt (no answer key), paste the reply to see score and right/wrong steps; stored as `self_check` pending parent review. Parent enables it in Settings (confirmation), names the skill (default/per subject) and gets suggested skill content. Migration 0002.
+- Parent import also accepts a raw Gemini reply with a ```json block.
+
+### Fixed
+- Settings: grading-mode radio labels no longer break into columns.
+
 ### Changed
+- Settings synced with ADR-0005: grading mode shows the API readiness checklist (key, enabled, child-use approval, monthly limit) and links to AI Budget; "API AI" can only be selected when ready; "Local AI" disabled (not available); Gemini self-check moved to a collapsible optional section explaining it is separate from Claude grading; the student's "Chấm bài" menu and Gemini link are hidden while that option is off.
 - UI redesign "Midnight Ocean": black/navy dark theme with ocean-blue accents, brand mark, nav icons, avatar, stat tiles, two-column login/setup/activate pages, compact mobile top bar.
 
 ### Added

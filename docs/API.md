@@ -21,8 +21,11 @@ All endpoints are same-origin, cookie-authenticated (`slai_session`), internal t
 |---|---|---|
 | login, logout, setupAdmin, activate, changePassword, setLocale, setAiLanguage | `src/app/actions/account.ts` | any / per action |
 | createStudent, resetLink, toggleStudentActive, deleteStudent, add/set curriculum items, create/update/delete assignment, add/toggle goal, setAiMode, setUploadLimits, add/updateProvider | `src/app/actions/admin.ts` | admin (+ linked student checks) |
-| accept, override, import, clarify, regrade, retry | `src/app/actions/review.ts` | admin, linked student |
+| accept, override, import (accepts raw Gemini reply with ```json block), clarify, regrade, retry | `src/app/actions/review.ts` | admin, linked student |
+| setStudentGemini (enable + confirmation, skill names default/per subject, trigger `/` or `@`) | `src/app/actions/admin.ts` | admin |
+| updateProvider (model from catalog, monthly/daily USD, per-student calls, pages, tokens, effort, enable/approve + confirmation), checkProviderKey (free models.retrieve), setNotify, sendTestEmail | `src/app/actions/admin.ts` | admin |
 | completeTask | `src/app/actions/student.ts` | student, own task |
+| selfCheck (paste Gemini reply → `self_check` pending result), logStudentGeminiOpen | `src/app/actions/student.ts` | student, own submission |
 Results are signalled by redirect query `?ok=<code>` / `?error=<code>` (translated in `src/i18n/messages.ts`).
 
 ## Manual import schema (AI-01)
@@ -33,4 +36,6 @@ Results are signalled by redirect query `?ok=<code>` / `?error=<code>` (translat
 `score` must be within 0…rubric max; ≤50 steps; strings trimmed to 4000 chars; stored as JSONB and rendered as text.
 
 ## Rate limits
+**Outbound (ADR-0005):** `POST https://api.anthropic.com/v1/messages` via `@anthropic-ai/sdk` 1.16.0 (Bearer key from `ANTHROPIC_API_KEY`, beta `server-side-fallback-2026-07-01`, JSON-schema output); SMTP for parent e-mail.
+
 Login: 5 failures / 15 min per username+IP (in-process). Other endpoints: none yet (single family, local) — revisit with hosting (D-03).

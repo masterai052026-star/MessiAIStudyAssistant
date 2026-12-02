@@ -14,6 +14,9 @@
 | T-009 | I18N-01 Vietnamese/English UI | In Review | 85% | AI agent |  | On Track |  | Visual clipping check vi/en at 320-1920 px (T-012) |
 | T-010 | AI-01/AI-02 provider gating + budget | In Review | 85% | AI agent |  | On Track |  | Concurrency test for reservations (T-012) |
 | T-011 | ADM-01 audit, provider config, export/deletion | In Review | 85% | AI agent |  | On Track |  | E2E delete/export test with synthetic student (T-012) |
+| T-018 | GRD-04 student Chấm bài self-check with family Gemini skill | In Review | 90% | AI agent |  | On Track |  | Disabled on owner request 2026-12-02 (Claude only); re-enable later via Settings → optional Gemini section |
+| T-019 | AI-03/GRD-05 Claude API grading + AI Budget & Usage Management | In Review | 85% | AI agent |  | On Track |  | Owner: Anthropic workspace + spend limit + key in .env; enable provider + mode API; grade 3-5 real submissions and compare with own grading |
+| T-020 | NOTIFY-01 parent e-mail + REP-01 learning progress | In Review | 85% | AI agent |  | On Track |  | Owner: Gmail App password in .env, send test e-mail |
 | T-012 | Integration, E2E, accessibility, security, performance tests | Not Started | 0% | AI agent |  | On Track |  | Choose E2E tool (proposed Playwright) with owner |
 | T-013 | Grading benchmark fixtures (parent-reviewed) | Not Started | 0% | Parent + AI agent |  | On Track |  | Owner decides fixture source |
 | T-014 | Confirm curriculum/book series and English baseline | Not Started | 0% | Parent |  | On Track |  | Owner confirms book series |

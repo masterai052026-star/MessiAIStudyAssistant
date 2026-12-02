@@ -1,29 +1,52 @@
 # HANDOVER
 
-_Last updated: 2026-12-01 (session S-2026-12-01-01, Claude Code). Recovery context only — the tracker is authoritative._
+_Last updated: 2026-12-02 (end of session S-2026-12-02-01, Claude Code). Recovery context only — `management/Project_Progress.xlsx` is authoritative; `TASKS.md` is its generated snapshot._
 
-## State
-- USDF 3.2 structure initialised (T-001). P0 web app implemented (T-003…T-011, all **In Review**: typecheck, 57 unit tests, `next build` and a DB-backed smoke test pass; formal integration/E2E/a11y suites (T-012) not yet written).
-- Database switched from SQLite to **PostgreSQL** at owner request (ADR-0001). Migration `db/migrations/0001_initial_schema.sql`, scripts `db-setup.mjs` / `db-migrate.mjs` written.
-- **T-002 Done:** role `slai_app` + DB `smart_learning_ai` created, migration 0001 applied, `DATABASE_URL` in `.env` (superuser URL removed). Dev server runs at **http://localhost:3002**.
-- Smoke test 2026-12-01 (synthetic accounts, all data removed afterwards): 36/36 pass — all 20 pages render, upload/validation, clarification, mock grading → pending review, isolation 404s, export, AI usage settle. DB currently has **no users**: `/setup` is open for the owner.
-- Next.js `next dev` appends a managed `nextjs-agent-rules` block to AGENTS.md (keep it; it is re-created anyway).
+## Where the project stands
+| Area | State | Ref |
+|---|---|---|
+| USDF 3.2 structure, docs, standards, tracker | Done | T-001 |
+| PostgreSQL `smart_learning_ai` (role `slai_app`), migrations **0001–0003 applied** | Done | T-002, `db/migrations/` |
+| P0 web app (auth/RBAC, curriculum, upload+camera, grading workflow, plans, dashboards, vi/en, AI gating/budgets, audit/export/delete) | In Review (unit + smoke tested; no formal E2E yet) | T-003…T-011 |
+| UI theme "Midnight Ocean" (black + ocean blue) | Done, on `main` | commit `450e979` |
+| **Automatic grading via Claude API** (default `claude-sonnet-5-5`, selectable Sonnet/Haiku/Opus 5.5) | Built + tested against a local mock; **not yet used with a real key** | T-019, ADR-0005 |
+| **AI Budget & Usage** (`/admin/ai-usage`): model, prices, monthly/daily USD, per-student calls/day, pages, tokens, effort, key check, call log, breakdowns, forecast | In Review | T-019 |
+| Parent e-mail on submission (Settings → Email thông báo; SMTP in `.env`) | In Review; SMTP not configured yet | T-020 |
+| Learning progress per subject (`/admin/reports` "Quá trình học tập", `/student/progress`) | In Review | T-020 |
+| Student self-check with Gemini **skill** (`/student/grading`) | Built, **DISABLED on owner request 2026-12-02** ("only Claude"); code kept, re-enable in Settings → optional Gemini section | T-018, ADR-0004 |
 
-## Git
-Local repo, branch `main`, **no commits yet**, no remote. Everything is untracked (owner has not asked for a commit).
+## Live configuration (DB, 2026-12-02)
+- `ai_mode = manual` (parent grades). "AI qua API" can only be selected when the readiness checklist in Settings is all ✔.
+- Provider "Anthropic Claude": model `claude-sonnet-5-5`, **enabled=false, child_data_approved=false**, monthly limit USD 4, daily 0.50, 20 calls/student/day, 6 pages, 8000 output tokens, effort medium.
+- `student_gemini_enabled = false`; `notify_on_submit = false`; `parent_email` empty.
+- Owner's parent account exists (`/setup` closed). Tests use only `zz_*` synthetic users and delete them.
 
-## Environment facts
-- PostgreSQL 19 service `postgresql-x64-19` listening on 5432.
-- Ports 3000 and 3001 are used by other apps (left untouched); this app uses **3002** (`scripts/find_port.py --start 3002`).
-- Python `.venv/` with openpyxl 3.1.5 for `scripts/usdf_tools.py`.
+## Owner decisions recorded
+Next.js + PostgreSQL (ADR-0001) · AI results always **parent-reviewed** before they count · Claude chosen over Gemini API (Gemini API terms forbid apps likely used by under-18s) and OpenAI (ZDR needed for under-13 data) — ADR-0005, D-04 · Sonnet 5.5 default, model selectable · prepaid ~USD 4–5, auto-reload off, monthly cap in app and on Anthropic Console · Gemini skill self-check disabled, may be re-activated later · port 3002 · work directly on `main`, commit/push only when the owner asks.
 
-## Decisions this session
-Owner approved: USDF + P0 build; Next.js; PostgreSQL with dedicated role `slai_app` + DB `smart_learning_ai` created by script; openpyxl in `.venv`; port 3002. AI limited to manual/mock (ADR-0002).
+## Exact next actions
+1. **Owner (to start real AI grading):** console.anthropic.com → dedicated workspace + monthly spend limit → prepaid USD 4–5 (auto-reload OFF) → API key in that workspace → add `ANTHROPIC_API_KEY=...` to `.env` (never paste in chat) → restart `npm run dev` → Admin → Ngân sách AI → "Kiểm tra key" → tick Bật + Đã duyệt + xác nhận → Save → Cài đặt → "AI qua API".
+2. **Owner (optional e-mail):** Gmail App password → `SMTP_*` lines in `.env` (template in Settings and `.env.example`) → Settings → email + toggle → "Gửi email thử".
+3. **Agent, after the first 3–5 real gradings:** compare AI vs parent scores (T-013 benchmark), check real cost per submission in the AI Budget log, tune effort/model if needed.
+4. **Agent backlog:** T-012 (agree E2E tool, proposed Playwright; a11y/viewport checks), T-014 (curriculum topics — owner), T-015 P1 (FB-01, ENG-01/02, TUT-01, LRN-01 rest), T-017 (hosting/HTTPS/backup — owner).
 
-## Exact next action
-1. Owner opens http://localhost:3002 → `/setup` creates the parent account, then adds the student and curriculum topics.
-2. T-012: agree E2E tool (proposed Playwright) with owner; add DB integration tests for accept/override/mastery and budget concurrency.
-3. Note: a URL password containing `@` must be percent-encoded (`%40`) in `.env` URLs.
+## How to resume (verified commands)
+```
+npm run dev                      # port check from 3002 + migrations + server → http://localhost:3002
+npm run typecheck && npm test    # 91 tests (unit + integration vs local mock Anthropic; needs DATABASE_URL)
+npm run build
+npm run db:migrate -- --status   # expect 0001..0003 applied
+.venv/Scripts/python scripts/usdf_tools.py validate
+```
+
+## Gotchas
+- An older `next dev` of this project may still hold 3002; a second `npm run dev` then picks 3003, **rewrites `PORT=3003` in `.env`** and exits. Fix: `node -e 'import("./scripts/lib-env.mjs").then(m=>m.updateEnv({PORT:"3002"}))'`. Stopping the old process needs owner permission.
+- After deleting/re-creating a client component, a long-running dev server can serve a stale client bundle (hydration mismatch) → restart the dev server.
+- Bash heredocs containing backticks/``` break in this harness: write Python/JS patch scripts to the scratchpad and run them.
+- `.env` must never be read or printed; check keys with `grep -c '^NAME=' .env`. A URL password containing `@` must be `%40`.
+- `@anthropic-ai/sdk` 1.x sends the key as `Authorization: Bearer` (not `x-api-key`).
+- `next dev` appends a `nextjs-agent-rules` block to AGENTS.md — keep it.
+- Integration test (`tests/integration/api-grading.test.ts`) temporarily enables the Claude provider row and restores it; it skips if real jobs are queued.
 
 ## Open owner decisions
-D-01 book series · D-02 English baseline · D-03 hosting/HTTPS/backup · D-04 AI provider · D-05 Git host/CI · D-06 milestone dates & time zone · D-07 retention (see `docs/PID.md`).
+D-01 book series · D-02 English baseline · D-03 hosting/HTTPS/backup · D-05 CI (Git host = GitHub) · D-06 milestone dates & time zone · D-07 retention (see `docs/PID.md`; D-04 and D-08 resolved).

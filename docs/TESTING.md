@@ -26,6 +26,9 @@ Local only. Unit tests need no DB. Integration tests must use a separate databas
 | `grading-core.test.ts` | GRD-01, GRD-02, AI-01 (import), FB-01 (no raw HTML) |
 | `rbac-files.test.ts` | AUTH-01, SUB-01 |
 | `i18n.test.ts` | I18N-01 |
+| `gemini.test.ts` | GRD-04 (skill names, prompt without answer key, ```json reply parsing, step counts) |
+| `llm.test.ts` | AI-03 (catalog, cost maths, forecast), GRD-05 (prompt has no personal data), REP-01 (trend, period) |
+| `tests/integration/api-grading.test.ts` | GRD-05, AI-02, AI-03 — full pipeline on the real DB against a **local mock Anthropic server** (request shape, settle measured cost, pending AI result, invalid output → no score, per-student daily limit, budget stop). Synthetic data, auto-skips if real jobs are queued. |
 
 ## Quality gates
 typecheck + unit tests + build must pass before a task can be In Review; Done additionally needs the planned integration/E2E evidence for that requirement or an owner-approved exception.

@@ -17,6 +17,7 @@ export const STUDENT_NAV: { href: string; key: MsgKey }[] = [
   { href: "/student", key: "nav.dashboard" },
   { href: "/student/schedule", key: "nav.schedule" },
   { href: "/student/scan", key: "nav.scan" },
+  { href: "/student/grading", key: "nav.grading" },
   { href: "/student/subjects", key: "nav.subjects" },
   { href: "/student/english", key: "nav.english" },
   { href: "/student/tutor", key: "nav.tutor" },
@@ -52,8 +53,8 @@ export function LocaleSwitch({ t, locale }: { t: T; locale: Locale }) {
   );
 }
 
-export function Shell({ t, locale, role, displayName, children }: { t: T; locale: Locale; role: "admin" | "student"; displayName: string; children: React.ReactNode }) {
-  const nav = (role === "admin" ? ADMIN_NAV : STUDENT_NAV).map((n) => ({ href: n.href, label: t(n.key), icon: iconFor(n.href) }));
+export function Shell({ t, locale, role, displayName, children, hide = [] }: { t: T; locale: Locale; role: "admin" | "student"; displayName: string; children: React.ReactNode; hide?: string[] }) {
+  const nav = (role === "admin" ? ADMIN_NAV : STUDENT_NAV).filter((n) => !hide.includes(n.href)).map((n) => ({ href: n.href, label: t(n.key), icon: iconFor(n.href) }));
   const initials = displayName.trim().split(/\s+/).map((w) => w[0]).slice(-2).join("").toUpperCase();
   return (
     <div className="shell">

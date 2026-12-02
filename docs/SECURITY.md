@@ -27,6 +27,14 @@ Browser ↔ Next.js server (untrusted input) · server ↔ PostgreSQL (least-pri
 | Unapproved AI spend | budget reservation before calls, stop at 100 %, paid without budget = stopped, no auto top-up |
 | Secret exposure | `.env` never read by agents/printed; provider keys never stored in DB/UI |
 | Open redirect | `safeBack()` allows only same-site relative paths |
+| Arbitrary link / injection via skill name | Fixed URL `https://gemini.google.com/app`; skill names validated (letters, digits, space, - _ ., ≤60) |
+| Child data to Google via Gemini skill (ADR-0004) | Off by default; parent enables with confirmation (supervised account); app sends nothing; privacy notice to student; each open audited; answer key never shown/sent to student |
+| Student inflating own score | Self-check stored as `pending_review`; only parent-accepted results count (dashboards, mastery) |
+| API key theft / misuse (ADR-0005) | Key only in `.env` (git-ignored, verified never committed); used server-side only; never shown in UI/logs (only "set/missing"); dedicated Anthropic workspace with monthly spend limit; prepaid balance with auto-reload off; rotate on suspicion |
+| Runaway AI cost | Worst-case reservation before each call; monthly/daily USD limits; per-student daily calls; max pages and output tokens; jobs over limit go to manual grading |
+| Child data to Anthropic | Only homework images/text; no names or ids; AI disclosure to student; results parent-reviewed; Anthropic guidelines for organizations serving minors |
+| Prompt injection via homework photos | System prompt instructs to ignore instructions inside photos; JSON-schema output; server-side validation (bounds/schema) |
+| SMTP credentials | Only in `.env` (Gmail App password, not the account password) |
 
 ## Privacy
 Purpose limited to family learning. Export (JSON) and deletion (DB cascade + files) per student. Retention periods TBD (D-07). No analytics or third-party scripts.

@@ -16,6 +16,16 @@ export interface Provider {
   monthly_token_limit: number;
   monthly_cost_limit: number;
   currency: string;
+  api_type: "none" | "anthropic";
+  input_price_per_mtok: number;
+  output_price_per_mtok: number;
+  daily_cost_limit: number;
+  per_student_daily_calls: number;
+  max_pages_per_call: number;
+  max_output_tokens: number;
+  effort: "low" | "medium" | "high";
+  terms_url: string | null;
+  notes: string | null;
 }
 
 export interface ProviderUsage extends Provider {
@@ -32,8 +42,13 @@ export function providerBlockReason(p: Provider | undefined): string | null {
   if (!p) return "no_provider_for_mode";
   if (!p.enabled) return "provider_disabled";
   if (!p.child_data_approved) return "provider_not_approved_for_child_data";
-  if (p.mode !== "manual" && p.mode !== "mock") return "provider_integration_not_implemented";
-  return null;
+  if (p.mode === "manual" || p.mode === "mock") return null;
+  if (p.mode === "api" && p.api_type === "anthropic") {
+    if (!process.env[p.secret_env_var || "ANTHROPIC_API_KEY"]) return "api_key_missing";
+    if (p.paid && Number(p.monthly_cost_limit) <= 0) return "budget_stopped";
+    return null;
+  }
+  return "provider_integration_not_implemented";
 }
 
 export async function providerForMode(mode: AiMode, q: Queryable = pool()): Promise<Provider | undefined> {
@@ -106,4 +121,16 @@ export async function settle(q: Queryable, usageId: number, inputTokens: number 
 
 export async function release(q: Queryable, usageId: number) {
   await exec("UPDATE ai_usage SET status='released' WHERE id=$1 AND status='reserved'", [usageId], q);
+}
+
+export interface ApiReadiness { provider: Provider | undefined; keySet: boolean; enabled: boolean; approved: boolean; budget: boolean; ready: boolean }
+
+/** Checklist shown in Settings before switching grading to the external API (ADR-0005). */
+export async function apiReadiness(q: Queryable = pool()): Promise<ApiReadiness> {
+  const p = await one<Provider>("SELECT * FROM ai_providers WHERE mode='api' AND api_type='anthropic' ORDER BY enabled DESC, id LIMIT 1", [], q);
+  const keySet = !!p && !!process.env[p.secret_env_var || "ANTHROPIC_API_KEY"];
+  const enabled = !!p?.enabled;
+  const approved = !!p?.child_data_approved;
+  const budget = !!p && Number(p.monthly_cost_limit) > 0;
+  return { provider: p, keySet, enabled, approved, budget, ready: keySet && enabled && approved && budget };
 }

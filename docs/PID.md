@@ -52,6 +52,8 @@ BRD success measures (above). Automatic scores stay pending parent review until 
 | D-01 | Curriculum/book series for Grade 5 | Parent | TBD (owner, 2026-12-15) |
 | D-02 | English proficiency baseline | Parent | TBD (owner, 2026-12-15) |
 | D-03 | Hosting beyond localhost, HTTPS for mobile camera | Parent | TBD (owner, 2026-12-15) |
-| D-04 | Approved AI provider for child data (or local model) | Parent | TBD (owner, before P1) |
-| D-05 | Git host / CI | Parent | TBD (owner, 2026-12-15) |
+| D-04 | Approved AI provider for child data — **Decided 2026-12-02: Anthropic Claude API, model Sonnet 5.5 (selectable), prepaid USD 4–5, monthly limit; results parent-reviewed** (ADR-0005) | Parent | Resolved |
+| D-05 | Git host / CI — Git host decided: GitHub (2026-12-01); CI still TBD | Parent | TBD (owner, 2026-12-15) |
 | D-06 | Baseline milestone dates and project time zone (assumed Asia/Ho_Chi_Minh) | Parent | TBD (owner, 2026-12-08) |
+| D-07 | Retention period for audit logs and backups | Parent | TBD (owner, 2026-12-15) |
+| D-08 | Student uses Gemini (skill) with real homework — **Decided 2026-12-01 by owner: allowed** with a supervised Family Link account; enabled via Settings confirmation tick (audited). ADR-0004 | Parent | Resolved |

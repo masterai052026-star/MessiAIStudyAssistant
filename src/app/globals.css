@@ -164,10 +164,10 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
 input[readonly] { background: var(--surface-2); color: #bfdbfe; }
 select option, select optgroup { background: #0c1424; color: var(--text); }
 textarea { min-height: 96px; resize: vertical; }
-input[type="checkbox"], input[type="radio"] { width: 18px; height: 18px; min-height: 0; accent-color: var(--primary); }
+input[type="checkbox"], input[type="radio"] { width: 18px; height: 18px; min-height: 0; flex: none; margin-top: 0.2rem; accent-color: var(--primary); }
 input[type="range"] { accent-color: var(--primary); padding: 0; border: 0; background: transparent; box-shadow: none; }
 input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(0.8); }
-.check { display: flex; gap: 0.55rem; align-items: center; font-weight: 400; color: var(--text); }
+.check { display: flex; gap: 0.55rem; align-items: flex-start; font-weight: 400; color: var(--text); }
 fieldset { border: 1px solid var(--border); border-radius: var(--radius); padding: 0.9rem 1rem 1rem; margin: 0; display: grid; gap: 0.8rem; background: rgba(12, 20, 36, 0.6); }
 legend { font-weight: 700; padding: 0 0.4rem; color: var(--accent); }
 
@@ -235,6 +235,18 @@ legend { font-weight: 700; padding: 0 0.4rem; color: var(--accent); }
   .auth-top .brand { visibility: hidden; }
 }
 
+/* ───────── Grading workspace (Gemini) ───────── */
+.grading-layout { display: grid; gap: var(--space); grid-template-columns: minmax(0, 1fr); align-items: start; }
+.grading-layout > .card { margin-bottom: 0; }
+@media (min-width: 1100px) { .grading-layout { grid-template-columns: 260px minmax(0, 1.1fr) minmax(0, 1fr); } }
+.grading-queue ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; max-height: 70vh; overflow-y: auto; }
+.grading-queue a { display: grid; gap: 0.15rem; padding: 0.55rem 0.65rem; border-radius: var(--radius-sm); text-decoration: none; color: var(--text); border: 1px solid transparent; }
+.grading-queue a:hover { background: var(--surface-2); color: var(--text); }
+.grading-queue a.active { background: var(--primary-soft); border-color: rgba(47, 143, 240, 0.45); }
+.grading-queue .muted { font-size: 0.82rem; }
+.steps { margin: 0; padding-left: 1.3rem; display: grid; gap: 0.9rem; }
+.steps li::marker { color: var(--accent); font-weight: 700; }
+
 /* ───────── Scan ───────── */
 .pages { display: grid; gap: 0.85rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); list-style: none; padding: 0; margin: 0; }
 .page-tile { border: 1px solid var(--border); border-radius: var(--radius); padding: 0.6rem; background: var(--surface-2); display: grid; gap: 0.45rem; color: var(--text); text-decoration: none; }
@@ -253,3 +265,28 @@ a.page-tile:hover { border-color: var(--primary); }
 .sr-label { display: contents; }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* Self-check results (student) */
+.result-box { margin-top: 1rem; padding: 1rem; border-radius: var(--radius); border: 1px solid var(--border-strong); background: linear-gradient(160deg, #0f1f3d 0%, var(--surface-2) 70%); }
+.result-box h3 { margin: 0; }
+.result-official { border-color: rgba(74, 222, 128, 0.45); }
+.score-big { font-size: 1.5rem; font-variant-numeric: tabular-nums; color: #fff; }
+
+/* AI budget: daily spend bars */
+.spark { display: flex; align-items: flex-end; gap: 3px; height: 120px; padding: 0.5rem 0; border-bottom: 1px solid var(--border); }
+.spark-bar { flex: 1; min-width: 3px; background: linear-gradient(180deg, var(--accent), var(--primary-strong)); border-radius: 3px 3px 0 0; opacity: 0.9; }
+.spark-bar:hover { opacity: 1; filter: brightness(1.2); }
+.badge-out_ok { background: var(--ok-soft); color: #86efac; border-color: rgba(74, 222, 128, 0.35); }
+.badge-out_error, .badge-out_refusal, .badge-out_invalid_output, .badge-out_blocked { background: var(--danger-soft); color: #fca5a5; border-color: rgba(248, 113, 113, 0.4); }
+
+/* Learning progress chart */
+.score-chart .line { stroke: var(--accent); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.score-chart .dot { fill: #fff; stroke: var(--primary); stroke-width: 2; }
+.score-chart .grid-line { stroke: var(--border); stroke-dasharray: 3 4; }
+
+/* Settings: API readiness checklist + collapsible optional cards */
+.readiness { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.75rem 1rem; background: rgba(12, 20, 36, 0.6); }
+.readiness ul { list-style: none; padding: 0; margin: 0.4rem 0; display: grid; gap: 0.2rem; }
+.readiness li.ok { color: #86efac; }
+.readiness li.no { color: #fca5a5; }
+details.card > summary { list-style: revert; }

@@ -4,11 +4,15 @@
 import type pg from "pg";
 import { one, all, exec, tx, getSetting, type Queryable } from "./db";
 import { draftFromAvailableData, scoreWithinBounds, type GradingPayload } from "./grading-core";
-import { providerForMode, providerBlockReason, reserve, settle, release, type AiMode } from "./ai";
+import { providerForMode, providerBlockReason, reserve, settle, release, type AiMode, type Provider } from "./ai";
 import { audit } from "./audit";
+import { readFile } from "./storage";
+import { worstCaseCost, estimateInputTokens, costOf } from "./llm-catalog";
+import { gradeWithClaude, type GradeInput } from "./llm-grader";
+import { notifyParentGraded } from "./notify";
 
 const MAX_ATTEMPTS = 3;
-const JOB_TIMEOUT_SEC = 120;
+const JOB_TIMEOUT_SEC = 600; // > API timeout (120 s) x retries, so a running API call is never re-queued mid-flight
 export const DEFAULT_MAX_SCORE = 10;
 
 export interface SubmissionRow {
@@ -93,7 +97,11 @@ export async function processOne(): Promise<boolean> {
   );
   if (!job) return false;
   try {
-    await tx((c) => runJob(c, job));
+    if (job.mode === "api") await runApiJob(job);
+    else await tx((c) => runJob(c, job));
+    // Notify the parent once the job has finished (not when it was re-queued for a retry).
+    const st = await one<{ status: string }>("SELECT status FROM grading_jobs WHERE id=$1", [job.id]);
+    if (st && st.status !== "queued") void notifyParentGraded(job.submission_id);
   } catch (e) {
     const msg = e instanceof Error ? e.message.slice(0, 300) : "error";
     await exec("UPDATE grading_jobs SET status=$2, error=$3, updated_at=now() WHERE id=$1", [job.id, job.attempts >= MAX_ATTEMPTS ? "failed" : "queued", msg]);
@@ -150,6 +158,136 @@ async function runJob(c: pg.PoolClient, job: { id: number; submission_id: number
   // Automatic scores stay pending until benchmarked against parent-reviewed fixtures (BRD success measures).
   await exec("UPDATE submissions SET status='awaiting_review', updated_at=now() WHERE id=$1 AND status<>'accepted'", [sub.id], c);
   await exec("UPDATE grading_jobs SET status='done', updated_at=now() WHERE id=$1", [job.id], c);
+}
+
+// ---------------------------------------------------------------- external LLM grading (ADR-0005)
+
+/** Hand the submission to the parent with a recorded reason (no score is ever invented). */
+async function toParent(q: Queryable, jobId: number, submissionId: number, error: string | null, jobStatus: "done" | "failed" = "failed") {
+  await exec("UPDATE grading_jobs SET status=$2, error=$3, updated_at=now() WHERE id=$1", [jobId, jobStatus, error], q);
+  await exec("UPDATE submissions SET status='awaiting_review', updated_at=now() WHERE id=$1 AND status<>'accepted'", [submissionId], q);
+}
+
+/** Today's (UTC) spend for the provider and today's call count for one student. */
+async function todayUsage(q: Queryable, providerId: number, studentId: number) {
+  return (await one<{ cost: number; calls: number }>(
+    `SELECT COALESCE(SUM(CASE WHEN status='settled' THEN COALESCE(cost,0) WHEN status='reserved' THEN reserved_cost ELSE 0 END),0)::float AS cost,
+            COUNT(*) FILTER (WHERE student_id=$2 AND status IN ('settled','reserved'))::int AS calls
+     FROM ai_usage WHERE provider_id=$1 AND created_at >= date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'`,
+    [providerId, studentId],
+    q,
+  ))!;
+}
+
+type ApiPrep =
+  | { kind: "stop" }
+  | { kind: "go"; usageId: number; provider: Provider; input: GradeInput; maxScore: number };
+
+/**
+ * Three phases so no DB lock is held during the (slow) API call:
+ * 1. TX: limits + budget reservation (worst case)  2. call Claude  3. TX: settle measured cost + store result.
+ */
+async function runApiJob(job: { id: number; submission_id: number; mode: AiMode; attempts: number }) {
+  const prep: ApiPrep = await tx(async (c): Promise<ApiPrep> => {
+    const sub = await one<SubmissionRow & { subject_en: string; topic_en: string | null; criteria: { name: string; points: number }[] | null; ai_language: "vi" | "en" | "both" }>(
+      `SELECT s.*, sj.name_en AS subject_en, tp.name_en AS topic_en, r.criteria, us.ai_language
+       FROM submissions s JOIN subjects sj ON sj.id=s.subject_id JOIN students st ON st.id=s.student_id JOIN users us ON us.id=st.user_id
+       LEFT JOIN topics tp ON tp.id=s.topic_id LEFT JOIN rubrics r ON r.id=s.rubric_id WHERE s.id=$1 FOR UPDATE OF s`,
+      [job.submission_id],
+      c,
+    );
+    if (!sub) {
+      await exec("UPDATE grading_jobs SET status='failed', error='submission_missing', updated_at=now() WHERE id=$1", [job.id], c);
+      return { kind: "stop" };
+    }
+    const provider = await providerForMode("api", c);
+    const blocked = providerBlockReason(provider);
+    if (blocked) {
+      await toParent(c, job.id, sub.id, blocked);
+      await audit(null, "grading.blocked", "submission", sub.id, { reason: blocked, mode: "api" }, c);
+      return { kind: "stop" };
+    }
+    const p = provider!;
+    const pages = await all<{ storage_key: string; mime: GradeInput["pages"][number]["mime"] }>(
+      "SELECT storage_key, mime FROM submission_pages WHERE submission_id=$1 ORDER BY page_no", [sub.id], c);
+    if (pages.length > p.max_pages_per_call) {
+      await toParent(c, job.id, sub.id, "too_many_pages_for_ai");
+      return { kind: "stop" };
+    }
+    const today = await todayUsage(c, p.id, sub.student_id);
+    if (p.per_student_daily_calls > 0 && today.calls >= p.per_student_daily_calls) {
+      await toParent(c, job.id, sub.id, "student_daily_limit");
+      return { kind: "stop" };
+    }
+    const inP = Number(p.input_price_per_mtok), outP = Number(p.output_price_per_mtok);
+    const worst = worstCaseCost(pages.length, p.max_output_tokens, inP, outP);
+    if (Number(p.daily_cost_limit) > 0 && today.cost + worst > Number(p.daily_cost_limit)) {
+      await toParent(c, job.id, sub.id, "daily_budget_reached");
+      return { kind: "stop" };
+    }
+    const r = await reserve(c, p, job.id, estimateInputTokens(pages.length) + p.max_output_tokens, worst, false);
+    if (!r.ok) {
+      await toParent(c, job.id, sub.id, r.reason);
+      return { kind: "stop" };
+    }
+    await exec("UPDATE ai_usage SET model=$2, student_id=$3, subject_id=$4, submission_id=$5 WHERE id=$1", [r.usageId, p.model, sub.student_id, sub.subject_id, sub.id], c);
+    await exec("UPDATE submissions SET status='grading', updated_at=now() WHERE id=$1 AND status<>'accepted'", [sub.id], c);
+    const maxScore = await maxScoreFor(c, sub);
+    return {
+      kind: "go",
+      usageId: r.usageId,
+      provider: p,
+      maxScore,
+      input: {
+        // Only homework content is sent: no names, ids or account data (child privacy).
+        pages: pages.map((pg) => ({ mime: pg.mime, data: readFile(pg.storage_key) })),
+        subject: sub.subject_en,
+        topic: sub.topic_en,
+        question: sub.question_text,
+        answerKey: sub.answer_key,
+        studentAnswer: sub.student_answer_text,
+        criteria: sub.criteria,
+        maxScore,
+        language: sub.ai_language,
+      },
+    };
+  });
+  if (prep.kind === "stop") return;
+
+  const started = Date.now();
+  let res: Awaited<ReturnType<typeof gradeWithClaude>>;
+  try {
+    res = await gradeWithClaude(prep.provider, prep.input);
+  } catch (e) {
+    const msg = (e instanceof Error ? e.message : "error").slice(0, 300);
+    await tx(async (c) => {
+      await release(c, prep.usageId);
+      await exec("UPDATE ai_usage SET outcome='error', error=$2, latency_ms=$3 WHERE id=$1", [prep.usageId, msg, Date.now() - started], c);
+      // Retry transient failures (job attempts); after the last attempt the parent grades manually.
+      if (job.attempts >= MAX_ATTEMPTS || msg === "api_key_missing") await toParent(c, job.id, job.submission_id, `api_error: ${msg}`);
+      else await exec("UPDATE grading_jobs SET status='queued', error=$2, updated_at=now() WHERE id=$1", [job.id, msg], c);
+    });
+    return;
+  }
+
+  const p = prep.provider;
+  const cost = costOf(res.inputTokens, res.outputTokens, Number(p.input_price_per_mtok), Number(p.output_price_per_mtok));
+  await tx(async (c) => {
+    await settle(c, prep.usageId, res.inputTokens, res.outputTokens, cost);
+    await exec("UPDATE ai_usage SET outcome=$2, error=$3, latency_ms=$4, request_id=$5, model=$6 WHERE id=$1",
+      [prep.usageId, res.outcome, res.outcome === "ok" ? null : res.error, Date.now() - started, res.requestId, res.model], c);
+    if (res.outcome === "ok") {
+      await exec(
+        `INSERT INTO grading_results (submission_id, revision, source, status, score, max_score, provisional, confidence, payload)
+         VALUES ($1,$2,'ai','pending_review',$3,$4,$5,'medium',$6)`,
+        [job.submission_id, await nextRevision(c, job.submission_id), res.score, prep.maxScore, !prep.input.answerKey, JSON.stringify(res.payload)],
+        c,
+      );
+      await toParent(c, job.id, job.submission_id, null, "done");
+    } else {
+      await toParent(c, job.id, job.submission_id, res.error, "done");
+    }
+  });
 }
 
 // ---------------------------------------------------------------- review (GRD-03)

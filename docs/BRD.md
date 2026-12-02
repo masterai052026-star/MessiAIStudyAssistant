@@ -27,6 +27,10 @@ Parent/admin owns accounts, curriculum, grading review and budget. Student submi
 | BC-03 | Production AI must be approved for child use or run locally |
 | BC-04 | No billing activation without approval |
 
+Amendment (owner decision D-04, 2026-12-02, ADR-0005): BC-03 is satisfied by the Anthropic Claude API, whose usage policy allows products serving minors with safeguards (AI disclosure, content safeguards, monitoring). Billing activated by the owner with a prepaid USD 4–5 credit and spend limits.
+
+Amendment (owner decision D-08, 2026-12-01, ADR-0004): BC-02 is relaxed for one use — the **student self-check** in the consumer Gemini app with the family's skill, only when the parent enables it in Settings and the child uses a supervised (Family Link) Google account. The app itself makes no Gemini calls; self-check results never count until the parent accepts them.
+
 ## Success measures (proposed)
 Parent end-to-end review; independent student session; scores traceable to rubric and evidence; no unauthorized cross-student access; no unapproved AI charges; grading benchmarked against parent-reviewed fixtures before enabling automatic scores.
 

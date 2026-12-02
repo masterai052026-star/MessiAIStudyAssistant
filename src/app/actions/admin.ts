@@ -21,6 +21,11 @@ const id = (f: FormData, k: string): number | null => {
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const USERNAME_RE = /^[a-zA-Z0-9._-]{3,40}$/;
 import { LINK_COOKIE } from "@/lib/http";
+import { findModel } from "@/lib/llm-catalog";
+import { checkKey } from "@/lib/llm-grader";
+import { apiReadiness, type Provider } from "@/lib/ai";
+import { isValidEmail, smtpConfigured, sendMail } from "@/lib/notify";
+import { SETTING_ENABLED, SETTING_SKILL, SETTING_TRIGGER, skillSettingFor, isValidSkillName, toTrigger } from "@/lib/gemini";
 
 async function admin(): Promise<CurrentUser> {
   return requireUser("admin");
@@ -324,9 +329,12 @@ export async function setAiModeAction(f: FormData) {
   const u = await admin();
   const mode = s(f, "ai_mode");
   if (!["manual", "mock", "local", "api"].includes(mode)) fail(SET, "invalid_input");
-  if (mode === "local" || mode === "api") {
-    const p = await one<{ enabled: boolean; child_data_approved: boolean }>("SELECT enabled, child_data_approved FROM ai_providers WHERE mode=$1 AND enabled ORDER BY id LIMIT 1", [mode]);
-    if (!p || !p.child_data_approved) fail(SET, "provider_not_approved");
+  if (mode === "local") fail(SET, "local_not_available");
+  if (mode === "api") {
+    const r = await apiReadiness();
+    if (!r.keySet) fail(SET, "key_api_key_missing");
+    if (!r.enabled || !r.approved) fail(SET, "provider_not_approved");
+    if (!r.budget) fail(SET, "paid_needs_budget");
   }
   await setSetting("ai_mode", mode);
   await audit(u.userId, "settings.ai_mode", "settings", "ai_mode", { mode });
@@ -364,20 +372,126 @@ export async function updateProviderAction(f: FormData) {
   const pid = id(f, "provider_id");
   const P = "/admin/ai-usage";
   if (!pid) fail(P, "invalid_input");
-  const p = await one<{ mode: string; paid: boolean; child_data_approved: boolean }>("SELECT mode, paid, child_data_approved FROM ai_providers WHERE id=$1", [pid]);
+  const p = await one<{ mode: string; api_type: string; paid: boolean; child_data_approved: boolean; enabled: boolean; model: string }>(
+    "SELECT mode, api_type, paid, child_data_approved, enabled, model FROM ai_providers WHERE id=$1",
+    [pid],
+  );
   if (!p) fail(P, "not_found");
-  const tokenLimit = n(f, "monthly_token_limit") ?? 0;
-  const costLimit = n(f, "monthly_cost_limit") ?? 0;
-  if (!Number.isInteger(tokenLimit) || tokenLimit < 0 || !Number.isFinite(costLimit) || costLimit < 0) fail(P, "invalid_input");
+  const num = (k: string, min: number, max: number, int = false) => {
+    const v = n(f, k);
+    if (v === null) return null;
+    if (!Number.isFinite(v) || v < min || v > max || (int && !Number.isInteger(v))) fail(P, "invalid_input");
+    return v;
+  };
+  const tokenLimit = num("monthly_token_limit", 0, 1e9, true) ?? 0;
+  const costLimit = num("monthly_cost_limit", 0, 1000) ?? 0;
   const enabled = f.get("enabled") === "on";
   const approved = f.get("child_data_approved") === "on";
   // Approving child data or enabling a paid provider needs an explicit confirmation tick (BRD constraints).
-  if ((approved && !p.child_data_approved) || (enabled && p.paid)) {
+  if ((approved && !p.child_data_approved) || (enabled && p.paid && !p.enabled)) {
     if (f.get("confirm") !== "on") fail(P, "confirm_required");
   }
   if (enabled && p.paid && costLimit <= 0) fail(P, "paid_needs_budget");
   if ((p.mode === "manual" || p.mode === "mock") && !approved) fail(P, "invalid_input");
-  await exec("UPDATE ai_providers SET monthly_token_limit=$2, monthly_cost_limit=$3, enabled=$4, child_data_approved=$5 WHERE id=$1", [pid, tokenLimit, costLimit, enabled, approved]);
-  await audit(u.userId, "ai.provider_update", "ai_provider", pid, { tokenLimit, costLimit, enabled, approved });
+
+  // API providers: model from the catalog (prices follow the model) + operational limits.
+  let model = p.model, inP: number | null = null, outP: number | null = null;
+  if (p.api_type === "anthropic") {
+    const m = findModel(s(f, "model"));
+    if (!m) fail(P, "invalid_model");
+    model = m.id;
+    inP = m.inputPerMTok;
+    outP = m.outputPerMTok;
+  }
+  const daily = num("daily_cost_limit", 0, 1000) ?? 0;
+  const perStudent = num("per_student_daily_calls", 0, 500, true) ?? 20;
+  const maxPages = num("max_pages_per_call", 1, 20, true) ?? 6;
+  const maxOut = num("max_output_tokens", 1000, 64000, true) ?? 8000;
+  const effort = ["low", "medium", "high"].includes(s(f, "effort")) ? s(f, "effort") : "medium";
+
+  await exec(
+    `UPDATE ai_providers SET monthly_token_limit=$2, monthly_cost_limit=$3, enabled=$4, child_data_approved=$5,
+       model=$6, input_price_per_mtok=COALESCE($7, input_price_per_mtok), output_price_per_mtok=COALESCE($8, output_price_per_mtok),
+       daily_cost_limit=$9, per_student_daily_calls=$10, max_pages_per_call=$11, max_output_tokens=$12, effort=$13
+     WHERE id=$1`,
+    [pid, tokenLimit, costLimit, enabled, approved, model, inP, outP, daily, perStudent, maxPages, maxOut, effort],
+  );
+  await audit(u.userId, "ai.provider_update", "ai_provider", pid, { model, tokenLimit, costLimit, daily, perStudent, maxPages, maxOut, effort, enabled, approved });
   done(P);
+}
+
+/** Free key check (model metadata lookup, no tokens billed). Never reveals the key. */
+export async function checkProviderKeyAction(f: FormData) {
+  const u = await admin();
+  const P = "/admin/ai-usage";
+  const pid = id(f, "provider_id");
+  if (!pid) fail(P, "invalid_input");
+  const p = await one<Provider>("SELECT * FROM ai_providers WHERE id=$1", [pid]);
+  if (!p || p.api_type !== "anthropic") fail(P, "not_found");
+  const r = await checkKey(p);
+  await audit(u.userId, "ai.key_check", "ai_provider", pid, { ok: r.ok, error: r.ok ? undefined : r.error });
+  if (!r.ok) fail(P, `key_${r.error}`);
+  done(P, "key_ok");
+}
+
+// ---------------------------------------------------------------- Parent e-mail notification
+
+export async function setNotifyAction(f: FormData) {
+  const u = await admin();
+  const P = "/admin/settings";
+  const email = s(f, "parent_email");
+  const on = f.get("notify_on_submit") === "on";
+  if (email && !isValidEmail(email)) fail(P, "invalid_email");
+  if (on && !email) fail(P, "invalid_email");
+  await setSetting("parent_email", email);
+  await setSetting("notify_on_submit", on ? "true" : "false");
+  await audit(u.userId, "settings.notify", "settings", "parent_email", { on });
+  done(P);
+}
+
+export async function sendTestEmailAction() {
+  const u = await admin();
+  const P = "/admin/settings";
+  const to = (await one<{ value: string }>("SELECT value FROM settings WHERE key='parent_email'"))?.value ?? "";
+  if (!isValidEmail(to)) fail(P, "invalid_email");
+  if (!smtpConfigured()) fail(P, "smtp_not_configured");
+  let ok = true;
+  try {
+    await sendMail(to, "[Smart Learning AI] Email thử", "Email thử từ Smart Learning AI. Nếu bạn nhận được thư này, thông báo bài nộp đã hoạt động.");
+  } catch {
+    ok = false;
+  }
+  await audit(u.userId, ok ? "notify.test_sent" : "notify.test_failed", "settings", "parent_email");
+  if (!ok) fail(P, "email_send_failed");
+  done(P, "email_sent");
+}
+
+// ---------------------------------------------------------------- Student self-check with Gemini skill (ADR-0004)
+
+/**
+ * Parent turns student self-check on/off and names the Gemini skill (default + per subject).
+ * Turning it on requires the confirmation tick (child-facing AI, BC-02 / D-08).
+ */
+export async function setStudentGeminiAction(f: FormData) {
+  const u = await admin();
+  const enable = f.get("enabled") === "on";
+  const wasEnabled = (await one<{ value: string }>("SELECT value FROM settings WHERE key=$1", [SETTING_ENABLED]))?.value === "true";
+  if (enable && !wasEnabled && f.get("confirm") !== "on") fail("/admin/settings", "confirm_required");
+  const trigger = toTrigger(s(f, "trigger"));
+  const entries: [string, string][] = [[SETTING_SKILL, s(f, "skill_default")]];
+  for (const sub of await all<{ code: string }>("SELECT DISTINCT code FROM subjects ORDER BY code")) {
+    entries.push([skillSettingFor(sub.code), s(f, `skill_${sub.code}`)]);
+  }
+  for (const [, name] of entries) if (name && !isValidSkillName(name)) fail("/admin/settings", "invalid_skill_name");
+  await tx(async (c) => {
+    await setSetting(SETTING_ENABLED, enable ? "true" : "false", c);
+    await setSetting(SETTING_TRIGGER, trigger, c);
+    for (const [key, name] of entries) {
+      if (name) await setSetting(key, name.trim(), c);
+      else await exec("DELETE FROM settings WHERE key=$1", [key], c);
+    }
+    await audit(u.userId, "settings.student_gemini", "settings", SETTING_ENABLED, { enabled: enable, trigger, skills: entries.filter(([, v]) => v).map(([k]) => k) }, c);
+  });
+  revalidatePath("/admin/settings");
+  redirect("/admin/settings?ok=saved#gemini");
 }

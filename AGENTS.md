@@ -6,16 +6,16 @@
 Private family learning platform for a Grade 5 student in Vietnam (BRD/PRD v1.0, `assets/requirements/`). Parent (admin) manages curriculum, assignments, grading review and AI budget; student submits paper homework, practises and sees own progress. Not public SaaS.
 
 ## Stack (approved 2026-12-01, see [ADR-0001](docs/adr/0001-nextjs-postgresql-stack.md))
-Next.js 16 (App Router, TypeScript, React 19) · PostgreSQL (local service, driver `pg`, SQL migrations in `db/migrations/`) · Vitest · Python 3 + openpyxl for `scripts/usdf_tools.py` (in `.venv/`). Dev server port **3002** (auto-increments if busy).
+Next.js 16 (App Router, TypeScript, React 19) · PostgreSQL (local service, driver `pg`, SQL migrations in `db/migrations/`) · `@anthropic-ai/sdk` 1.16.0 for Claude API grading (ADR-0005) · `nodemailer` for parent e-mail · Vitest · Python 3 + openpyxl for `scripts/usdf_tools.py` (in `.venv/`). Dev server port **3002** (auto-increments if busy).
 
 ## Repository map
 | Path | Content |
 |---|---|
 | `src/app/` | Routes: `student/*`, `admin/*`, `api/*`, `login`, `setup`, `activate`; server actions in `src/app/actions/` |
-| `src/lib/` | Domain logic: `auth`, `rbac`, `grading`(+`grading-core` pure), `ai`/`quota`, `db`, `storage`, `files`, `queries` |
+| `src/lib/` | Domain logic: `auth`, `rbac`, `grading`(+`grading-core` pure), `ai`/`quota`, `llm-grader`/`llm-catalog`/`ai-reports` (Claude + budget), `learning`, `notify`, `gemini` (optional self-check), `db`, `storage`, `files`, `queries` |
 | `src/i18n/` | `messages.ts` (vi default, en) |
 | `db/migrations/` | Forward-only SQL migrations (`NNNN_name.sql`) |
-| `tests/unit/` | Vitest unit tests |
+| `tests/unit/`, `tests/integration/` | Vitest unit tests; DB integration tests with a local mock Anthropic server |
 | `scripts/` | `db-setup.mjs`, `db-migrate.mjs`, `run-next.mjs`, `find_port.py`, `usdf_tools.py` |
 | `docs/` | PID, BA, BRD, PRD, SRS, ARCHITECTURE, TDD, DATABASE, API, UI_UX, TESTING, SECURITY, DEPLOYMENT, OPERATIONS, ARTIFACT_REGISTER, `adr/` |
 | `standards/` | Local engineering standards (see below) |
@@ -34,7 +34,8 @@ npm run build                   # production build
 
 ## Core prohibitions
 - Never read, print or commit `.env` or any secret; never put credentials in code, logs, docs or the tracker.
-- No child data to an AI provider unless `enabled AND child_data_approved` (owner-approved). No paid AI calls without an owner-approved budget; never auto top-up.
+- No child data to an AI provider unless `enabled AND child_data_approved` (owner-approved). No paid AI calls without an owner-approved budget; never auto top-up. Never send student names/ids to an LLM.
+- Tests and agents never call the real Anthropic API (use the local mock); never enable the provider or switch `ai_mode` on the owner's behalf except temporarily inside a test that restores it.
 - Never invent extracted text, scores, test results or metrics. Pending/superseded grading results never count.
 - Never render raw AI/HTML output; render structured fields as text.
 - No destructive DB migration, data deletion, force push or production deploy without explicit owner approval.

@@ -1,138 +1,292 @@
+import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { getT } from "@/i18n/server";
-import { providerUsage } from "@/lib/ai";
+import { getSetting } from "@/lib/db";
+import { providerUsage, type ProviderUsage } from "@/lib/ai";
 import { currentPeriod } from "@/lib/quota";
-import { Flash, StatusBadge } from "@/components/ui";
-import { updateProviderAction, addProviderAction } from "@/app/actions/admin";
+import { CLAUDE_MODELS, forecastMonthEnd } from "@/lib/llm-catalog";
+import { monthSummary, dailySpend, breakdown, recentCalls, type Breakdown } from "@/lib/ai-reports";
+import { apiKeyConfigured } from "@/lib/llm-grader";
+import { Flash, StatusBadge, Stat, Empty, fmtDateTime } from "@/components/ui";
+import { updateProviderAction, checkProviderKeyAction } from "@/app/actions/admin";
+import type { T } from "@/i18n/server";
 
-/** AI-01/AI-02: providers, child-data approval, monthly budgets and live usage vs. thresholds. */
-export default async function AiUsagePage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
+const usd = (v: number, d = 2) => `$${v.toFixed(v > 0 && v < 0.01 ? 4 : d)}`;
+
+/** AI Budget & Usage Management (AI-01, AI-02, ADR-0005). */
+export default async function AiBudgetPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
   await requireUser("admin");
-  const { t } = await getT();
+  const { t, locale } = await getT();
   const sp = await searchParams;
   const period = currentPeriod();
-  const rows = await providerUsage(period);
+  const [providers, sum, days, byModel, byStudent, bySubject, calls] = await Promise.all([
+    providerUsage(period),
+    monthSummary(),
+    dailySpend(30),
+    breakdown("model"),
+    breakdown("student"),
+    breakdown("subject"),
+    recentCalls(50),
+  ]);
+  const mode = await getSetting("ai_mode", "manual");
+  const forecast = forecastMonthEnd(sum.spent);
+  const pct = sum.limit > 0 ? Math.round((sum.spent / sum.limit) * 100) : null;
+  const avg = sum.ok_calls > 0 ? sum.spent / sum.ok_calls : null;
+  const maxDay = Math.max(0.0001, ...days.map((d) => d.cost));
+
   return (
     <>
-      <h1>{t("nav.ai_usage")}</h1>
-      <p className="muted">{t("ai.intro", { period })}</p>
+      <div className="page-head">
+        <h1>{t("nav.ai_usage")}</h1>
+        <p>{t("aib.intro", { period })}</p>
+      </div>
       <Flash t={t} sp={sp} />
-      <div className="table-wrap" style={{ marginBottom: "1rem" }}>
+      <p className={`flash ${mode === "api" ? "flash-ok" : "flash-warn"}`}>
+        {t("aib.mode_now", { mode: t(`aimode.${mode}` as never) })} <Link href="/admin/settings">{t("aib.change_mode")}</Link>
+      </p>
+
+      <div className="stats">
+        <Stat label={t("aib.spent_month")} value={usd(sum.spent)} hint={sum.limit > 0 ? t("aib.of_limit", { limit: usd(sum.limit), pct: pct ?? 0 }) : t("aib.no_limit")} />
+        <Stat label={t("aib.today")} value={usd(sum.today)} />
+        <Stat label={t("aib.forecast")} value={usd(forecast)} hint={sum.limit > 0 && forecast > sum.limit ? t("aib.forecast_over") : undefined} />
+        <Stat label={t("aib.graded")} value={sum.ok_calls} hint={sum.failed_calls ? t("aib.failed_n", { n: sum.failed_calls }) : undefined} />
+        <Stat label={t("aib.avg_cost")} value={avg === null ? "—" : usd(avg, 4)} />
+        <Stat label={t("aib.tokens")} value={`${(sum.input_tokens / 1000).toFixed(1)}k / ${(sum.output_tokens / 1000).toFixed(1)}k`} hint={t("aib.tokens_hint")} />
+      </div>
+
+      <section className="card">
+        <h2>{t("aib.daily")}</h2>
+        <div className="spark" role="img" aria-label={t("aib.daily_aria")}>
+          {days.map((d) => (
+            <span key={d.day} className="spark-bar" style={{ height: `${Math.max(2, (d.cost / maxDay) * 100)}%` }} title={`${d.day}: ${usd(d.cost, 4)} · ${d.calls}`} />
+          ))}
+        </div>
+        <div className="spread muted" style={{ fontSize: "0.8rem" }}>
+          <span>{days[0]?.day}</span>
+          <span>{t("aib.max_day", { v: usd(maxDay === 0.0001 ? 0 : maxDay, 4) })}</span>
+          <span>{days[days.length - 1]?.day}</span>
+        </div>
+      </section>
+
+      <h2>{t("aib.providers")}</h2>
+      <div className="grid">
+        {providers.map((p) => (p.api_type === "anthropic" ? <ApiProviderCard key={p.id} t={t} p={p} /> : <BasicProviderCard key={p.id} t={t} p={p} />))}
+      </div>
+
+      <h2>{t("aib.breakdown")}</h2>
+      <div className="grid">
+        <BreakdownTable t={t} title={t("aib.by_model")} rows={byModel} />
+        <BreakdownTable t={t} title={t("aib.by_student")} rows={byStudent} />
+        <BreakdownTable t={t} title={t("aib.by_subject")} rows={bySubject} />
+      </div>
+
+      <h2>{t("aib.calls")}</h2>
+      {calls.length === 0 ? (
+        <Empty>{t("aib.no_calls")}</Empty>
+      ) : (
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>{t("common.date")}</th>
+                <th>{t("field.student")}</th>
+                <th>{t("field.subject")}</th>
+                <th>{t("aib.model")}</th>
+                <th>{t("aib.tokens_io")}</th>
+                <th>{t("aib.cost")}</th>
+                <th>{t("aib.latency")}</th>
+                <th>{t("aib.outcome")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {calls.map((c) => (
+                <tr key={c.id}>
+                  <td style={{ whiteSpace: "nowrap" }}>{fmtDateTime(c.created_at, locale)}</td>
+                  <td>{c.student ?? "—"}</td>
+                  <td>
+                    {c.subject ?? "—"}
+                    {c.submission_id && (
+                      <div>
+                        <Link href={`/admin/review/${c.submission_id}`}>#{c.submission_id}</Link>
+                      </div>
+                    )}
+                  </td>
+                  <td>
+                    <code>{c.model ?? c.provider}</code>
+                  </td>
+                  <td>{c.input_tokens === null ? "—" : `${c.input_tokens} / ${c.output_tokens}`}</td>
+                  <td>{c.status === "reserved" ? `${usd(c.reserved_cost, 4)}*` : c.cost === null ? "—" : usd(c.cost, 4)}</td>
+                  <td>{c.latency_ms === null ? "—" : `${(c.latency_ms / 1000).toFixed(1)}s`}</td>
+                  <td>
+                    <StatusBadge t={t} status={c.outcome ? `out_${c.outcome}` : c.status} />
+                    {c.error && <div className="muted" style={{ fontSize: "0.8rem", overflowWrap: "anywhere" }}>{c.error}</div>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <p className="muted">{t("aib.reserved_note")}</p>
+
+      <section className="card" style={{ marginTop: "1rem" }}>
+        <h2>{t("aib.protect")}</h2>
+        <ol>
+          <li>{t("aib.protect_1")}</li>
+          <li>{t("aib.protect_2")}</li>
+          <li>{t("aib.protect_3")}</li>
+          <li>{t("aib.protect_4")}</li>
+        </ol>
+      </section>
+    </>
+  );
+}
+
+function ApiProviderCard({ t, p }: { t: T; p: ProviderUsage }) {
+  const keyOk = apiKeyConfigured(p);
+  return (
+    <section className="card">
+      <div className="spread">
+        <h3 style={{ margin: 0 }}>
+          {p.name} {p.paid && <span className="badge badge-warn80">{t("ai.paid")}</span>}
+        </h3>
+        <StatusBadge t={t} status={p.level} />
+      </div>
+      <p className="muted">
+        {t("aib.used", { used: usd(p.used_cost, 4), limit: usd(Number(p.monthly_cost_limit)) })}
+        {p.ratio !== null && ` · ${Math.round(p.ratio * 100)}%`}
+      </p>
+      {p.ratio !== null && (
+        <div className="meter" aria-hidden="true">
+          <span style={{ width: `${Math.min(100, p.ratio * 100)}%` }} />
+        </div>
+      )}
+      <p className="muted" style={{ marginTop: "0.5rem" }}>
+        {t("ai.secret_ref")}: <code>{p.secret_env_var}</code> — {keyOk ? <strong style={{ color: "var(--ok)" }}>{t("ai.secret_set")}</strong> : <strong style={{ color: "var(--danger)" }}>{t("ai.secret_missing")}</strong>}
+      </p>
+      <form action={checkProviderKeyAction}>
+        <input type="hidden" name="provider_id" value={p.id} />
+        <button className="btn btn-ghost btn-small" type="submit" disabled={!keyOk}>
+          {t("aib.check_key")}
+        </button>
+      </form>
+      <form action={updateProviderAction} className="stack" style={{ marginTop: "0.75rem", maxWidth: "none" }}>
+        <input type="hidden" name="provider_id" value={p.id} />
+        <label>
+          {t("aib.model")}
+          <select name="model" defaultValue={p.model}>
+            {CLAUDE_MODELS.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.label} — ${m.inputPerMTok} / ${m.outputPerMTok} {t("aib.per_mtok")}
+              </option>
+            ))}
+          </select>
+          <span className="hint">{t("aib.model_hint", { cin: Number(p.input_price_per_mtok), cout: Number(p.output_price_per_mtok) })}</span>
+        </label>
+        <div className="grid" style={{ gap: "0.6rem" }}>
+          <label>
+            {t("aib.monthly_limit")}
+            <input name="monthly_cost_limit" type="number" min={0} max={1000} step="0.01" defaultValue={Number(p.monthly_cost_limit)} />
+          </label>
+          <label>
+            {t("aib.daily_limit")}
+            <input name="daily_cost_limit" type="number" min={0} max={1000} step="0.01" defaultValue={Number(p.daily_cost_limit)} />
+          </label>
+          <label>
+            {t("aib.per_student")}
+            <input name="per_student_daily_calls" type="number" min={0} max={500} defaultValue={p.per_student_daily_calls} />
+          </label>
+          <label>
+            {t("aib.max_pages")}
+            <input name="max_pages_per_call" type="number" min={1} max={20} defaultValue={p.max_pages_per_call} />
+          </label>
+          <label>
+            {t("aib.max_out")}
+            <input name="max_output_tokens" type="number" min={1000} max={64000} step={500} defaultValue={p.max_output_tokens} />
+          </label>
+          <label>
+            {t("aib.effort")}
+            <select name="effort" defaultValue={p.effort}>
+              <option value="low">{t("aib.effort_low")}</option>
+              <option value="medium">{t("aib.effort_medium")}</option>
+              <option value="high">{t("aib.effort_high")}</option>
+            </select>
+          </label>
+          <label>
+            {t("ai.token_limit")}
+            <input name="monthly_token_limit" type="number" min={0} defaultValue={p.monthly_token_limit} />
+          </label>
+        </div>
+        <label className="check">
+          <input type="checkbox" name="enabled" defaultChecked={p.enabled} />
+          <span>{t("ai.enabled")}</span>
+        </label>
+        <label className="check">
+          <input type="checkbox" name="child_data_approved" defaultChecked={p.child_data_approved} />
+          <span>{t("ai.child_approved")}</span>
+        </label>
+        {(!p.enabled || !p.child_data_approved) && (
+          <label className="check">
+            <input type="checkbox" name="confirm" />
+            <span>{t("aib.confirm")}</span>
+          </label>
+        )}
+        {p.terms_url && (
+          <p className="muted" style={{ fontSize: "0.85rem" }}>
+            <a href={p.terms_url} target="_blank" rel="noopener noreferrer">
+              {t("aib.terms")}
+            </a>
+          </p>
+        )}
+        <button className="btn" type="submit">
+          {t("common.save")}
+        </button>
+      </form>
+    </section>
+  );
+}
+
+function BasicProviderCard({ t, p }: { t: T; p: ProviderUsage }) {
+  return (
+    <section className="card">
+      <div className="spread">
+        <h3 style={{ margin: 0 }}>{p.name}</h3>
+        <StatusBadge t={t} status={p.level} />
+      </div>
+      <p className="muted">
+        {t(`aimode.${p.mode}` as never)} · {t(`aimode_desc.${p.mode}` as never)}
+      </p>
+      <p className="muted">{t("aib.calls_n", { n: p.calls })}</p>
+    </section>
+  );
+}
+
+function BreakdownTable({ t, title, rows }: { t: T; title: string; rows: Breakdown[] }) {
+  return (
+    <section className="card">
+      <h3 style={{ marginTop: 0 }}>{title}</h3>
+      {rows.length === 0 ? (
+        <Empty>{t("aib.no_calls")}</Empty>
+      ) : (
         <table>
           <thead>
             <tr>
-              <th>{t("ai.provider")}</th>
-              <th>{t("ai.mode")}</th>
-              <th>{t("ai.calls")}</th>
-              <th>{t("ai.tokens")}</th>
-              <th>{t("ai.cost")}</th>
-              <th>{t("ai.budget")}</th>
-              <th>{t("ai.level")}</th>
+              <th />
+              <th>{t("aib.calls_short")}</th>
+              <th>{t("aib.cost")}</th>
             </tr>
           </thead>
           <tbody>
-            {rows.map((p) => (
-              <tr key={p.id}>
-                <td>
-                  {p.name}
-                  <div className="muted">{p.model}</div>
-                </td>
-                <td>{t(`aimode.${p.mode}` as never)}</td>
-                <td>{p.calls}</td>
-                <td>
-                  {p.used_tokens.toLocaleString()}
-                  {p.reserved_tokens > 0 && <div className="muted">{t("ai.reserved", { n: p.reserved_tokens })}</div>}
-                </td>
-                <td>
-                  {p.used_cost.toFixed(2)} {p.currency}
-                </td>
-                <td>
-                  {p.monthly_token_limit > 0 ? `${p.monthly_token_limit.toLocaleString()} tok` : "—"}
-                  {Number(p.monthly_cost_limit) > 0 ? ` · ${Number(p.monthly_cost_limit).toFixed(2)} ${p.currency}` : ""}
-                  {p.ratio !== null && (
-                    <div className="meter" aria-hidden="true" style={{ marginTop: 4 }}>
-                      <span style={{ width: `${Math.min(100, p.ratio * 100)}%` }} />
-                    </div>
-                  )}
-                </td>
-                <td>
-                  <StatusBadge t={t} status={p.level} />
-                  {p.ratio !== null && <div className="muted">{Math.round(p.ratio * 100)}%</div>}
-                </td>
+            {rows.map((r) => (
+              <tr key={r.key}>
+                <td>{r.key}</td>
+                <td>{r.calls}</td>
+                <td>{usd(r.cost, 4)}</td>
               </tr>
             ))}
           </tbody>
         </table>
-      </div>
-      <p className="muted">{t("ai.thresholds")}</p>
-
-      <h2>{t("ai.configure")}</h2>
-      <div className="grid">
-        {rows.map((p) => (
-          <form key={p.id} action={updateProviderAction} className="card stack">
-            <h3 style={{ marginTop: 0 }}>
-              {p.name} {p.paid && <span className="badge badge-warn80">{t("ai.paid")}</span>}
-            </h3>
-            <input type="hidden" name="provider_id" value={p.id} />
-            <p className="muted">
-              {t("ai.secret_ref")}: {p.secret_env_var ? <code>{p.secret_env_var}</code> : "—"} {p.secret_env_var && `(${process.env[p.secret_env_var] ? t("ai.secret_set") : t("ai.secret_missing")})`}
-            </p>
-            <label className="check">
-              <input type="checkbox" name="enabled" defaultChecked={p.enabled} /> {t("ai.enabled")}
-            </label>
-            <label className="check">
-              <input type="checkbox" name="child_data_approved" defaultChecked={p.child_data_approved} disabled={false} /> {t("ai.child_approved")}
-            </label>
-            <label>
-              {t("ai.token_limit")}
-              <input name="monthly_token_limit" type="number" min={0} defaultValue={p.monthly_token_limit} />
-            </label>
-            <label>
-              {t("ai.cost_limit", { cur: p.currency })}
-              <input name="monthly_cost_limit" type="number" min={0} step="0.01" defaultValue={Number(p.monthly_cost_limit)} />
-            </label>
-            <label className="check">
-              <input type="checkbox" name="confirm" /> {t("ai.confirm_text")}
-            </label>
-            <button className="btn btn-secondary" type="submit">
-              {t("common.save")}
-            </button>
-          </form>
-        ))}
-      </div>
-
-      <details className="card">
-        <summary>{t("ai.add_provider")}</summary>
-        <p className="muted">{t("ai.add_provider_hint")}</p>
-        <form action={addProviderAction} className="stack">
-          <label>
-            {t("ai.provider")}
-            <input name="name" required maxLength={80} />
-          </label>
-          <label>
-            {t("ai.mode")}
-            <select name="mode">
-              <option value="local">{t("aimode.local")}</option>
-              <option value="api">{t("aimode.api")}</option>
-            </select>
-          </label>
-          <label>
-            {t("ai.model")}
-            <input name="model" required maxLength={120} />
-          </label>
-          <label>
-            {t("ai.secret_ref")}
-            <span className="hint">{t("ai.secret_hint")}</span>
-            <input name="secret_env_var" pattern="[A-Z][A-Z0-9_]{1,63}" placeholder="PROVIDER_API_KEY" />
-          </label>
-          <label className="check">
-            <input type="checkbox" name="paid" /> {t("ai.paid")}
-          </label>
-          <button className="btn btn-secondary" type="submit">
-            {t("common.add")}
-          </button>
-        </form>
-      </details>
-    </>
+      )}
+    </section>
   );
 }

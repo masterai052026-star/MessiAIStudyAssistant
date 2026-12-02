@@ -23,6 +23,10 @@ Owner column: PO = project owner (parent/admin). Last review: 2026-12-01 for all
 | docs/adr/README.md | ADR index | Mandatory | Approved | PO | 2026-12-01 | |
 | docs/adr/0001-nextjs-postgresql-stack.md | Stack decision | Applicable | Accepted | PO | 2026-12-01 | |
 | docs/adr/0002-ai-manual-mock-default.md | AI mode decision | Applicable | Accepted | PO | 2026-12-01 | |
+| docs/adr/0003-parent-operated-gemini-gem.md | Gemini Gem workspace decision | Applicable | Superseded by 0004 | PO | 2026-12-01 | |
+| docs/adr/0004-student-self-check-gemini-skill.md | Student self-check with Gemini skill | Applicable | Accepted | PO | 2026-12-01 | |
+| docs/adr/0005-claude-api-grading-and-budget.md | Claude API grading + AI budget | Applicable | Accepted | PO | 2026-12-02 | |
+| tests/integration/ | DB integration tests with local mock services | Applicable | Active | PO | 2026-12-02 | |
 | management/Project_Progress.xlsx | Authoritative tracker | Mandatory | Active | PO | 2026-12-01 | |
 | management/SESSION_LOG.md | Exceptional events | Mandatory | Active | PO | 2026-12-01 | |
 | src/ | Application source (Next.js native layout: app/, lib/, components/, i18n/) | Mandatory | Active | PO | 2026-12-01 | |

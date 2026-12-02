@@ -22,6 +22,9 @@ Node ≥ 24, npm, PostgreSQL superuser access once (for `db:setup`), Python 3 (p
 | `PORT` | Written by `scripts/find_port.py` (default **3002**) |
 | `COOKIE_SECURE` | `true`/`false` override (default: secure when HTTPS or production) |
 | `STORAGE_DIR` | Upload directory (default `data/uploads`) |
+| `ANTHROPIC_API_KEY` | Claude API key (secret; dedicated workspace with spend limit) |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | Parent e-mail (Gmail: App password) |
+| `APP_BASE_URL` | Base URL used in e-mail links (default `http://localhost:<PORT>`) |
 
 ## Port
 Default **3002** (owner request). `npm run dev`/`npm start` run `find_port.py --start 3002 --write-env .env` first: if 3002 is busy it moves to 3003, 3004 … and prints the URL. It never stops processes on other ports (3000/3001 were in use by other apps on 2026-12-01).
