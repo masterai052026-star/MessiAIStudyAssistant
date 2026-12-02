@@ -46,4 +46,6 @@ Runtime: next, react, react-dom, pg (pinned). `npm audit` reported 0 vulnerabili
 Audit log for security-relevant events (no secrets, no file contents). Incident: lock affected account (Students → Lock), rotate DB password (`db:setup` after removing `DATABASE_URL`, owner approval), review audit log, restore from backup (once configured).
 
 ## Known gaps
-HTTPS not configured (camera on phones over LAN fails without it); no backups yet; throttle is in-memory (resets on restart); RLS not used.
+HTTPS not configured (camera on phones over LAN fails without it); no backups yet; RLS not used.
+
+**Review 2026-12-02 (agent):** controls above verified in code (all 42 server actions + 4 API routes check authorization server-side; parameterised SQL; no raw HTML rendering; private storage with path-traversal guard; `npm audit --omit=dev` = 0 vulnerabilities). Open items before any internet exposure — login throttle bypass via forged `X-Forwarded-For` and in-memory counter (High when public), username timing, missing page CSP/HSTS, open redirect via `back`, sessions kept after password change, no API rate limit — tracked as **T-022**; details and fixes in [DEPLOYMENT.md → Pre-production checklist](DEPLOYMENT.md).
